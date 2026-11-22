@@ -28,6 +28,11 @@ In `nami chat`, this is implemented as a three-stage engineering pipeline:
 ┌───────────────────────────────┐
 │ /goal "<step>" --until <check>│ ──▶ Ralph Wiggum fresh-context loop ──▶ Verified done!
 └───────────────────────────────┘
+                │
+                ▼
+┌───────────────────────────────┐
+│ /artifact promote <src> <wiki>│ ──▶ Elevate findings to durable wiki/ knowledge
+└───────────────────────────────┘
 ```
 
 ---
@@ -251,6 +256,7 @@ Separation of concerns across the three commands makes autonomous coding predict
 - `/grill` ensures we build the right thing.
 - `/plan` ensures we build it in the right order.
 - `/goal` ensures we don't stop until it actually works.
+- `/artifact promote` ensures what we learned is remembered permanently.
 
 ---
 

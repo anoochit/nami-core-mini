@@ -106,12 +106,17 @@ you   > review the changes in src/tools/filesystem.rs
 
 root  → transfer_to_agent("reviewer")
 reviewer → read_file(...)          # devtools
-reviewer → returns findings
-root  → summarises findings for you
+reviewer → write_file("artifacts/review_filesystem_rs.md")  # artifact
+reviewer → returns: "Review complete. 2 issues found. Full report at artifacts/review_filesystem_rs.md."
+root  → summarises verdict for you
 ```
 
-One transfer, one specialist, one summary back. What you see is root's answer; what the
-reviewer saw was its own instruction and its own narrow toolset.
+One transfer, one specialist, one summary back. What you see is root's answer; the full
+audit checklist is in `artifacts/review_filesystem_rs.md` — readable with `/artifact view`
+and promotable to `wiki/` when it contains a durable finding.
+
+The artifact convention prevents specialist output from flooding the coordinator's context.
+See Chapter 15a for the full artifact system design.
 
 ## 6. What I Do Not Have
 

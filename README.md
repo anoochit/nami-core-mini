@@ -15,6 +15,7 @@ Nami Mini is an advanced AI assistant and autonomous agent framework built in Ru
    - Hierarchical multi-agent setup: A primary root agent (`nami-mini`) with specialized sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`).
    - Automatic skill injection (`adk-skill`) and tool delegation via `transfer_to_agent`.
    - Retry & Reflection plugin (`adk-retry-reflect`) allowing agents to self-correct upon tool execution failures.
+   - **Artifact-First Deliverables:** Heavy specialist sub-agents (`researcher`, `reviewer`, `tester`) write structured Markdown reports to `artifacts/` and return only concise plain-text summaries back to the coordinator, preventing context window bloat.
 
 2. **Rich Tooling & Ecosystem Integration (`src/tools/`)**
    - **Devtools & Filesystem:** Sandboxed file reading/writing, directory traversal, and command execution governed by `WorkspaceGuard`. All allowed roots are resolved to absolute canonical paths at startup (missing directories are created automatically), ensuring reliable scope enforcement. Shell commands run strictly inside validated workspace roots and are protected with a 10-minute timeout that kills orphaned processes automatically.
@@ -31,7 +32,13 @@ Nami Mini is an advanced AI assistant and autonomous agent framework built in Ru
 4. **Advanced Context Compaction (`src/compaction.rs`)**
    - Post-run conversation history compaction to maintain efficient context windows over long interaction sessions.
 
-5. **Multimodal Media Pipeline (`src/media/`, `src/tools/media.rs`)**
+5. **Artifact Management (`src/artifact.rs`)**
+   - Structured output storage for sub-agent deliverables: research reports, audit checklists, test matrices, and diagrams are saved to `artifacts/` as Markdown files.
+   - **`/artifact` REPL command** provides interactive listing, preview, cleanup, and wiki promotion of generated artifacts.
+   - Promotion pipeline: artifacts can be elevated into the durable `wiki/` knowledge base via `/artifact promote`, making findings searchable on the next startup.
+   - `artifacts/` is git-ignored by default and complementary to but separate from the `media/` binary asset pipeline.
+
+6. **Multimodal Media Pipeline (`src/media/`, `src/tools/media.rs`)**
    - Generates rich multimedia content from stories or topics using specialized Gemini models:
      - **Images** (`generate_image`)
      - **Voiceover Audio / TTS** (`generate_tts`)
@@ -61,10 +68,13 @@ Nami Mini is an advanced AI assistant and autonomous agent framework built in Ru
 │   ├── grill.rs              # Interactive /grill REPL command for idea refining
 │   ├── plan.rs               # Interactive /plan REPL command for task decomposition
 │   ├── goal.rs               # Interactive /goal REPL command for autonomous loops
+│   ├── artifact.rs           # Artifact management: list, view, promote, clean sub-agent outputs
 │   ├── media/                # Multimedia generation, assembly, and manifests
 │   └── tools/                # Built-in toolsets (filesystem, search, fetch, weather, datetime, wiki)
+├── artifacts/                # Transient sub-agent deliverables (git-ignored): research reports, audit checklists, test matrices
+├── media/                    # Generated binary media assets (git-ignored): images, audio, video, manifests
 ├── book/                     # Comprehensive conceptual guide & architecture chapters
-└── wiki/                     # Spikes, implementation plans, and feature comparisons
+└── wiki/                     # Durable Markdown knowledge base indexed into SQLite long-term memory
 ```
 
 ---
@@ -114,6 +124,32 @@ Interactive sessions in `nami chat` support built-in slash commands:
 | `/grill` | Interview to clarify requirements and write `GRILL.md` |
 | `/plan` | Generate a structured implementation plan (`PLAN.md`) |
 | `/goal` | Run autonomous Ralph Wiggum development loop |
+| `/artifact` | Manage sub-agent artifacts (list, view, promote to wiki, clean) |
 | `exit` / `quit` | Leave the REPL |
 
 Custom prompt shortcuts (e.g. `/review`, `/summarize`, `/wiki`) are declared in `nami.json` under `"commands"`, with optional `{args}` substitution, and expand into model prompts before the skill matcher and tools run.
+
+---
+
+## Artifact System
+
+Nami uses a layered output storage strategy to keep the conversation context lean and deliverables organized:
+
+| Directory | Type | Lifecycle | Managed By |
+|-----------|------|-----------|------------|
+| `PLAN.md` | Active execution plan | Root workspace, versioned | `/plan` command |
+| `GRILL.md` | Active requirements contract | Root workspace, versioned | `/grill` command |
+| `artifacts/` | Textual/Markdown deliverables | Transient, git-ignored | `/artifact` command |
+| `media/` | Binary assets (PNG, MP3, MP4) | Transient, git-ignored | `media` sub-agent |
+| `wiki/` | Durable knowledge base | Persistent, versioned | `search_wiki` / wiki tools |
+
+**`/artifact` subcommands:**
+
+```bash
+/artifact list [dir]               # List artifacts (default: artifacts/)
+/artifact view <path>              # Preview artifact file contents
+/artifact promote <src> <wiki_dst> # Copy artifact into wiki/ knowledge base
+/artifact clean [dir]              # Remove all artifact files in directory
+```
+
+**Sub-agent artifact convention:** `researcher` writes to `artifacts/research_<topic>.md`, `reviewer` to `artifacts/review_<target>.md`, and `tester` to `artifacts/test_<target>.md`. Each returns only a concise plain-text summary and the file path to the coordinator.

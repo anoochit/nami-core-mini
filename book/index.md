@@ -51,6 +51,8 @@
 
 - [Chapter 15: Task Orchestration](15_task_orchestration.md)
   - Sub-agent roster delegation (`researcher`, `coder`, `reviewer`, `tester`, `media`), transfer rules, and shared retry budgets.
+- [Chapter 15a: Artifact Management — Context-Lean Deliverables](15a_artifact_management.md)
+  - The three-layer output model, the `artifacts/` directory convention, the `/artifact` REPL command (`list`, `view`, `promote`, `clean`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
 - [Chapter 16: Custom Specialist Configuration](16_custom_specialists.md)
   - Declaring custom sub-agents in `nami.json` with model overrides, custom instructions, and tool allowlists.
 - [Chapter 17: Automation Loops — Grill, Plan, Goal](17_automation_loops.md)

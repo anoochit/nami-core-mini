@@ -26,8 +26,9 @@ Through the REPL automation loops (Chapter 17):
 1. **`/grill` Interrogation:** I interview you to turn vague ideas into clear, unambiguous requirements in `GRILL.md`.
 2. **`/plan` Decomposition:** I decompose requirements into structured, step-by-step implementation tasks in `PLAN.md`.
 3. **`/goal` Execution:** I run autonomous Ralph Wiggum development loops, implementing tasks and verifying them against shell command pass gates (`cargo test`).
+4. **`/artifact promote` Knowledge Capture:** Specialist deliverables from `artifacts/` are promoted into the durable `wiki/` knowledge base, making every solved problem searchable by future agents.
 
-This triad shifts my role from an assistant you chat with into an architect that executes software engineering workflows end-to-end.
+This triad — extended with the artifact promotion step — shifts my role from an assistant you chat with into an architect that executes software engineering workflows end-to-end and accumulates institutional memory automatically.
 
 ## 2. Multi-Agent Swarms & Remote MCP Ecosystems
 
@@ -44,10 +45,11 @@ Today, long-term memory is driven by startup indexing of `wiki/` and run-time re
 The next evolution of memory is **automated skill synthesis**:
 
 1. When a complex task is successfully solved in a `/goal` loop, I analyze the steps that led to success.
-2. I condense those procedural lessons into a new structured skill definition in `.skills/<skill-name>/SKILL.md`.
-3. The next time a similar problem arises, `adk-skill` automatically matches and injects the learned skill into the prompt context.
+2. The specialist's full research or audit report lives in `artifacts/` — immediately promotable to `wiki/` via `/artifact promote` without any re-drafting.
+3. I condense those procedural lessons into a new structured skill definition in `.skills/<skill-name>/SKILL.md`.
+4. The next time a similar problem arises, `adk-skill` automatically matches and injects the learned skill into the prompt context.
 
-Memory evolves from static documentation into a dynamic catalog of learned capabilities.
+Memory evolves from static documentation into a dynamic catalog of learned capabilities, with every completed `artifacts/` delivery as a potential contribution to that catalog.
 
 ## 4. The Single Binary Principle in an Agentic World
 
