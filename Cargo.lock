@@ -3786,6 +3786,7 @@ name = "nami"
 version = "0.1.1"
 dependencies = [
  "adk-agent",
+ "adk-artifact",
  "adk-devtools",
  "adk-gemini",
  "adk-memory",

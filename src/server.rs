@@ -1,4 +1,5 @@
 use adk_rust::Agent;
+use adk_artifact::ArtifactService;
 use adk_runner::Runner;
 use adk_rust::server::background::{
     BackgroundState, CronState, start_cron_scheduler,
@@ -20,12 +21,16 @@ pub struct NamiServer {
 pub fn build_server_config(
     agent: Arc<dyn Agent>,
     session_service: Arc<SqliteSessionService>,
+    artifact_service: Option<Arc<dyn ArtifactService>>,
     config: &NamiConfig,
 ) -> anyhow::Result<ServerConfig> {
     let mut server_config = ServerConfig::new(
         Arc::new(adk_rust::SingleAgentLoader::new(agent)),
         session_service,
     );
+    if let Some(artifact_svc) = artifact_service {
+        server_config = server_config.with_artifact_service(artifact_svc);
+    }
     if let Some(compaction) = crate::compaction::build_compaction_config(config)? {
         tracing::info!(
             interval = compaction.compaction_interval,
@@ -40,17 +45,26 @@ pub fn build_server_config(
 pub fn build_app(
     agent: Arc<dyn Agent>,
     session_service: Arc<SqliteSessionService>,
+    artifact_service: Option<Arc<dyn ArtifactService>>,
     config: &NamiConfig,
 ) -> anyhow::Result<Router> {
-    let server_config = build_server_config(agent.clone(), session_service.clone(), config)?;
+    let server_config = build_server_config(
+        agent.clone(),
+        session_service.clone(),
+        artifact_service.clone(),
+        config,
+    )?;
 
-    let runner = Arc::new(
-        Runner::builder()
-            .app_name("nami")
-            .agent(agent.clone())
-            .session_service(session_service)
-            .build()?,
-    );
+    let mut runner_builder = Runner::builder()
+        .app_name("nami")
+        .agent(agent.clone())
+        .session_service(session_service);
+
+    if let Some(ref artifact_svc) = artifact_service {
+        runner_builder = runner_builder.artifact_service(artifact_svc.clone());
+    }
+
+    let runner = Arc::new(runner_builder.build()?);
 
     let agent_name = agent.name();
     let mut background = BackgroundState::new()
@@ -170,5 +184,43 @@ mod tests {
         assert!(resp.status().is_success());
 
         server.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn test_build_server_config_with_artifacts() {
+        let temp_dir = std::env::temp_dir().join(format!("nami_srv_art_{}", uuid::Uuid::new_v4()));
+        let artifact_svc = crate::artifact::create_file_artifact_service(&temp_dir).unwrap();
+        let session_svc = Arc::new(SqliteSessionService::new(":memory:").await.unwrap());
+
+        struct DummyAgent;
+        #[adk_rust::async_trait]
+        impl Agent for DummyAgent {
+            fn name(&self) -> &str {
+                "dummy"
+            }
+            fn description(&self) -> &str {
+                "dummy agent"
+            }
+            fn sub_agents(&self) -> &[Arc<dyn Agent>] {
+                &[]
+            }
+            async fn run(
+                &self,
+                _ctx: Arc<dyn adk_rust::InvocationContext>,
+            ) -> adk_rust::Result<adk_rust::EventStream> {
+                Ok(Box::pin(futures::stream::empty()))
+            }
+        }
+
+        let config = NamiConfig::load_default().unwrap();
+        let server_config = build_server_config(
+            Arc::new(DummyAgent),
+            session_svc,
+            Some(artifact_svc),
+            &config,
+        );
+        assert!(server_config.is_ok());
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

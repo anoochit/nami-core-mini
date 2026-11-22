@@ -596,8 +596,8 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             println!("  /session  - Show current session info");
             println!("  /stats    - Show session token usage (prompt, output, thinking)");
             println!("  /skills   - List auto-loaded skills (.skills/)");
-            println!("  /grill    - Interview to clarify requirements and write GRILL.md");
-            println!("  /plan     - Generate structured implementation plan (PLAN.md)");
+            println!("  /grill    - Interview to clarify requirements and write artifacts/grill_<topic>.md");
+            println!("  /plan     - Generate structured implementation plan in artifacts/plan_<topic>.md");
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
             println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
@@ -619,10 +619,10 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 Ok(crate::grill::GrillCommand::Help) => {
                     println!("Grilling Interview Commands:");
                     println!(
-                        "  /grill \"<topic>\" [--out <path>] - Start an architectural interview"
+                        "  /grill \"<topic>\" [--out <path>] - Start an architectural interview (default: artifacts/grill_<topic>.md)"
                     );
                     println!(
-                        "  /grill done [--out <path>]       - Compile decisions into GRILL.md"
+                        "  /grill done [--out <path>]       - Compile decisions into artifact file"
                     );
                     println!(
                         "  /grill status                    - Show active grilling session state"
@@ -667,10 +667,10 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 Ok(None) => {
                     println!("Plan Commands:");
                     println!(
-                        "  /plan \"<task>\" [--out <path>]  - Create an implementation plan (PLAN.md)"
+                        "  /plan \"<task>\" [--out <path>]  - Create an implementation plan (default: artifacts/plan_<topic>.md)"
                     );
                     println!(
-                        "  --out <path>                   - Destination file (default: PLAN.md)"
+                        "  --out <path>                   - Destination file (default: artifacts/plan_<topic>.md)"
                     );
                     println!("  /plan --help                   - Show this help message\n");
                     continue;

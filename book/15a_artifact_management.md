@@ -1,4 +1,4 @@
-# Chapter 15a: Artifact Management — Context-Lean Deliverables
+# Chapter 15a: Artifact Management — Context-Lean Deliverables with `adk-artifact`
 
 The bigger a task gets, the more a sub-agent wants to say about it.
 
@@ -8,7 +8,7 @@ it is an injection attack on the context window. By turn twenty, early instructi
 diluted, compaction fires early, and the coordinator is drowning in specialist prose instead
 of getting answers.
 
-The artifact system is the fix: **write the report to disk, return only the path**.
+The artifact system is the fix: **write the report to disk via `adk-artifact`, return only the path**.
 
 ---
 
@@ -19,7 +19,7 @@ Nami separates outputs by permanence and type:
 | Location | Type | Permanence | Purpose |
 |----------|------|-----------|---------|
 | Conversation reply | Plain text, brief | Ephemeral (session) | Coordinator-facing summary |
-| `artifacts/` | Markdown, structured text | Transient (git-ignored) | Full specialist deliverables |
+| `artifacts/` | Markdown, structured text & versioned artifacts | Transient (git-ignored) | Full specialist deliverables backed by `FileArtifactService` |
 | `wiki/` | Markdown, curated | Durable (versioned) | Long-term knowledge base |
 
 The root agent never sees the full research dump. It sees one paragraph and a path.
@@ -27,20 +27,29 @@ That path is the artifact.
 
 ---
 
-## 2. The Artifact Directory
+## 2. The Artifact Directory & `adk-artifact` Storage
 
 By convention, all sub-agent deliverables land in `artifacts/` at the workspace root:
 
 ```text
 artifacts/
+├── grill_rate_limiting.md           ← /grill specification
+├── plan_rate_limiting.md            ← /plan implementation tasks
 ├── research_gemini_rate_limits.md   ← researcher output
 ├── review_server_rs.md              ← reviewer audit
 ├── test_cache_module.md             ← tester run log
-└── diagram_auth_flow.mmd            ← diagram_illustration output
+├── diagram_auth_flow.mmd            ← diagram_illustration output
+└── nami/user/sess-1/notes/v1.json   ← FileArtifactService versioned store
 ```
 
 `artifacts/` is git-ignored — it is a scratchpad, not a record. When a finding is
 worth keeping permanently, it is promoted to `wiki/` (see Section 4).
+
+Behind the scenes, Nami integrates `adk-artifact`'s `FileArtifactService`. It provides:
+1. **Crash-Safe Atomic Writes:** Writes to temporary files and links atomically.
+2. **Immutable Versioning:** Each update receives an incremental version number (`v1`, `v2`, ...).
+3. **HTTP Server Integration:** Axum exposes `/api/sessions/{app}/{user}/{session}/artifacts` automatically.
+4. **Agent Retrieval:** The `load_artifacts` tool enables agents to inject stored artifact content back into prompt turns without raw file I/O.
 
 The naming convention is enforced only by agent instruction, not by code:
 
@@ -130,15 +139,14 @@ wiki/  ← indexed on next startup ← recalled by search_wiki
 
 ## 5. What Stays Out of `artifacts/`
 
-Two kinds of output do **not** belong in `artifacts/`:
-
-**Active workspace contracts** (`PLAN.md`, `GRILL.md`) live at the project root because
-they are living documents that agents and humans interact with directly. Git tracks them.
-They are not transient outputs; they are authoritative specifications.
-
 **Binary media assets** (PNG, MP3, MP4, `manifest.json`) live in `media/run-<id>/`
 because they are binary files that the artifact viewer cannot meaningfully render. The
 media pipeline has its own run-directory structure and manifest format (Chapter 11).
+
+In earlier designs, `PLAN.md` and `GRILL.md` lived at the root. In Nami's current architecture,
+all architectural interview results (`artifacts/grill_<topic>.md`) and task breakdown plans
+(`artifacts/plan_<topic>.md`) are stored directly inside `artifacts/`. They can be reviewed,
+viewed with `/artifact view`, and promoted to `wiki/` once completed.
 
 If you want an artifact summary of a media run, promote the manifest:
 
@@ -150,7 +158,7 @@ If you want an artifact summary of a media run, promote the manifest:
 
 ## 6. Testing
 
-Two colocated tests cover the full CRUD surface:
+Three colocated tests cover the full CRUD and `adk-artifact` integration surface:
 
 ```rust
 // src/artifact.rs
@@ -160,6 +168,17 @@ fn test_tokenize_artifact_args() {
     // ตรวจสอบ: list, ls, view, cat, clean, clear, promote, --help
     assert_eq!(tokenize_artifact_args("list").unwrap(), ArtifactCommand::List { ... });
     assert_eq!(tokenize_artifact_args("promote src wiki").unwrap(), ArtifactCommand::Promote { ... });
+}
+
+#[tokio::test]
+async fn test_adk_artifact_service_integration() -> anyhow::Result<()> {
+    // ทดสอบ FileArtifactService: save version 1 & 2 -> list -> load latest / load v1
+    let service = create_file_artifact_service(&base_dir)?;
+    let v1 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v1").await?;
+    let v2 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v2").await?;
+    assert_eq!(v1, 1);
+    assert_eq!(v2, 2);
+    Ok(())
 }
 
 #[test]

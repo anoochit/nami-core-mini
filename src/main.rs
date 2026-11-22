@@ -173,6 +173,15 @@ async fn main() -> anyhow::Result<()> {
     )?;
 
     let memory = NamiMemory::init(&config.storage.db_path, &config.storage.wiki_dir).await?;
+    let artifact_service: Option<std::sync::Arc<dyn adk_artifact::ArtifactService>> =
+        match artifact::create_file_artifact_service(&config.storage.artifacts_dir) {
+            Ok(svc) => Some(svc),
+            Err(e) => {
+                tracing::warn!("Failed to initialize FileArtifactService: {e}");
+                None
+            }
+        };
+
     let nami_agent = build_nami_agent(&config, guard, memory.memory_service.clone()).await?;
     let agent = nami_agent.agent;
     let mcp_manager = nami_agent.mcp_manager;
@@ -185,8 +194,12 @@ async fn main() -> anyhow::Result<()> {
 
     match cli_args.command {
         Command::Serve => {
-            let app =
-                server::build_app(agent, memory.session_service.clone(), &config)?;
+            let app = server::build_app(
+                agent,
+                memory.session_service.clone(),
+                artifact_service.clone(),
+                &config,
+            )?;
             let addr = format!("{}:{}", effective_host, effective_port);
             tracing::info!("🚀 Starting Nami Axum HTTP server on http://{}", addr);
 
@@ -205,8 +218,12 @@ async fn main() -> anyhow::Result<()> {
                     NamiApiClient::connect(url_base, &config.name, &config.cli.user_id).await?;
                 (client, None)
             } else {
-                let app =
-                    server::build_app(agent, memory.session_service.clone(), &config)?;
+                let app = server::build_app(
+                    agent,
+                    memory.session_service.clone(),
+                    artifact_service.clone(),
+                    &config,
+                )?;
                 let server = NamiServer::start(app, effective_host, effective_port).await?;
                 let client =
                     NamiApiClient::connect(&server.base_url, &config.name, &config.cli.user_id)

@@ -32,7 +32,7 @@ impl Default for GrillSessionState {
         Self {
             active: false,
             topic: String::new(),
-            out_path: PathBuf::from("GRILL.md"),
+            out_path: PathBuf::from("artifacts/grill_untitled.md"),
         }
     }
 }
@@ -109,7 +109,7 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
     }
 
     let mut topic_parts = Vec::new();
-    let mut out_path = PathBuf::from("GRILL.md");
+    let mut custom_out_path = None;
 
     let mut idx = 0;
     while idx < tokens.len() {
@@ -119,9 +119,9 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
             if idx >= tokens.len() {
                 anyhow::bail!("Missing value for --out");
             }
-            out_path = PathBuf::from(&tokens[idx]);
+            custom_out_path = Some(PathBuf::from(&tokens[idx]));
         } else if let Some(val) = tok.strip_prefix("--out=") {
-            out_path = PathBuf::from(val);
+            custom_out_path = Some(PathBuf::from(val));
         } else if tok.starts_with('-') {
             anyhow::bail!("Unknown option: {}", tok);
         } else {
@@ -134,8 +134,11 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
         anyhow::bail!("Missing topic for grilling interview. Usage: /grill \"<topic>\"");
     }
 
+    let topic = topic_parts.join(" ");
+    let out_path = custom_out_path.unwrap_or_else(|| crate::artifact::default_grill_path(&topic));
+
     Ok(GrillCommand::Start {
-        topic: topic_parts.join(" "),
+        topic,
         out_path,
     })
 }
@@ -164,7 +167,7 @@ Your mission is to drag all ambiguities into the light, question hidden assumpti
      (c) Something else (explain)
 
 Conclude by asking the user for their preference (or custom choice), and remind them:
-"Type `/grill done` when all decisions are resolved to synthesize `GRILL.md`."
+"Type `/grill done` when all decisions are resolved to synthesize the grilling decisions artifact."
 "#
     )
 }
@@ -174,7 +177,7 @@ pub fn build_grill_summary_prompt(topic: &str) -> String {
     format!(
         r#"# Synthesize Grilling Interview Decisions: {topic}
 
-Please review our conversation so far and synthesize all decisions, trade-offs, and agreed constraints into a clean, comprehensive `GRILL.md` document.
+Please review our conversation so far and synthesize all decisions, trade-offs, and agreed constraints into a clean, comprehensive grilling specification document.
 
 Format your output cleanly using this Markdown structure:
 
@@ -327,6 +330,15 @@ mod tests {
             GrillCommand::Start {
                 topic: "Add rate limiting".into(),
                 out_path: PathBuf::from("GRILL_SPEC.md"),
+            }
+        );
+
+        let default_cmd = tokenize_grill_args(r#""Add rate limiting""#).unwrap();
+        assert_eq!(
+            default_cmd,
+            GrillCommand::Start {
+                topic: "Add rate limiting".into(),
+                out_path: PathBuf::from("artifacts/grill_add_rate_limiting.md"),
             }
         );
     }

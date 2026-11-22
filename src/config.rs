@@ -177,6 +177,12 @@ pub struct WorkspaceConfig {
 pub struct StorageConfig {
     pub db_path: PathBuf,
     pub wiki_dir: PathBuf,
+    #[serde(default = "default_artifacts_dir")]
+    pub artifacts_dir: PathBuf,
+}
+
+fn default_artifacts_dir() -> PathBuf {
+    PathBuf::from("artifacts")
 }
 
 /// Built-in tools assignable to sub-agents via `tools` key
@@ -200,6 +206,8 @@ pub enum AgentTool {
     Weather,
     /// Local wiki search over long-term memory (`search_wiki`)
     Wiki,
+    /// Artifact retrieval tool (`load_artifacts`) via adk-artifact
+    Artifacts,
     /// Media tools via Gemini API (`generate_image`/`generate_tts`/`generate_music`/`generate_video`)
     Media,
 }

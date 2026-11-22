@@ -10,6 +10,7 @@ use adk_devtools::{DevToolset, Workspace};
 use adk_memory::MemoryService;
 use adk_retry_reflect::RetryReflectPluginBuilder;
 use adk_rust::prelude::*;
+use adk_rust::tool::builtin::LoadArtifactsTool;
 use adk_rust::tool::mcp::manager::McpServerManager;
 use std::sync::Arc;
 use std::time::Duration;
@@ -139,6 +140,9 @@ pub async fn build_nami_agent(
                 AgentTool::Wiki => {
                     sub_builder.tool(create_wiki_search_tool(Arc::clone(&memory_service)))
                 }
+                AgentTool::Artifacts => {
+                    sub_builder.tool(Arc::new(LoadArtifactsTool::new()))
+                }
                 // Media tools (Gemini image/TTS/video) — built from `media.*` in nami.json
                 // Returns empty vec when `media.enabled` is false (warned below)
                 AgentTool::Media => {
@@ -196,6 +200,7 @@ pub async fn build_nami_agent(
         .tool(create_weather_tool())
         .tool(create_search_tool())
         .tool(create_web_fetch_tool())
+        .tool(Arc::new(LoadArtifactsTool::new()))
         // Local wiki knowledge base — indexed from `wiki/` by `NamiMemory::init` on boot.
         // Root always gets it: it costs no API key and grounds project-specific answers.
         .tool(create_wiki_search_tool(Arc::clone(&memory_service)))

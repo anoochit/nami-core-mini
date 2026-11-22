@@ -32,8 +32,10 @@ Nami Mini is an advanced AI assistant and autonomous agent framework built in Ru
 4. **Advanced Context Compaction (`src/compaction.rs`)**
    - Post-run conversation history compaction to maintain efficient context windows over long interaction sessions.
 
-5. **Artifact Management (`src/artifact.rs`)**
-   - Structured output storage for sub-agent deliverables: research reports, audit checklists, test matrices, and diagrams are saved to `artifacts/` as Markdown files.
+5. **Artifact Management with `adk-artifact` (`src/artifact.rs`)**
+   - Structured output storage backed by Google ADK's `adk-artifact` engine (`FileArtifactService`): supports versioned, crash-safe artifact persistence across agent turns.
+   - **REST & Runner Integration:** Exposed over `/api/sessions/{app_name}/{user_id}/{session_id}/artifacts` and injected into the execution runner for tools via `ToolContext::artifacts()`.
+   - **Load Artifacts Tool:** Built-in `load_artifacts` tool available for coordinator and sub-agents to recall saved artifacts into working context.
    - **`/artifact` REPL command** provides interactive listing, preview, cleanup, and wiki promotion of generated artifacts.
    - Promotion pipeline: artifacts can be elevated into the durable `wiki/` knowledge base via `/artifact promote`, making findings searchable on the next startup.
    - `artifacts/` is git-ignored by default and complementary to but separate from the `media/` binary asset pipeline.
@@ -121,8 +123,8 @@ Interactive sessions in `nami chat` support built-in slash commands:
 | `/stats` | Show token usage for the current session (prompt, output, thinking, total) |
 | `/skills` | List auto-loaded skills (the same skill index the agents load from `.skills/`) |
 | `/help` | List all commands, including custom shortcuts |
-| `/grill` | Interview to clarify requirements and write `GRILL.md` |
-| `/plan` | Generate a structured implementation plan (`PLAN.md`) |
+| `/grill` | Interview to clarify requirements and write `artifacts/grill_<topic>.md` |
+| `/plan` | Generate a structured implementation plan (`artifacts/plan_<topic>.md`) |
 | `/goal` | Run autonomous Ralph Wiggum development loop |
 | `/artifact` | Manage sub-agent artifacts (list, view, promote to wiki, clean) |
 | `exit` / `quit` | Leave the REPL |
@@ -133,21 +135,24 @@ Custom prompt shortcuts (e.g. `/review`, `/summarize`, `/wiki`) are declared in 
 
 ## Artifact System
 
-Nami uses a layered output storage strategy to keep the conversation context lean and deliverables organized:
+Nami uses a layered output storage strategy backed by `adk-artifact` to keep the conversation context lean and deliverables organized:
 
 | Directory | Type | Lifecycle | Managed By |
 |-----------|------|-----------|------------|
-| `PLAN.md` | Active execution plan | Root workspace, versioned | `/plan` command |
-| `GRILL.md` | Active requirements contract | Root workspace, versioned | `/grill` command |
-| `artifacts/` | Textual/Markdown deliverables | Transient, git-ignored | `/artifact` command |
+| `artifacts/` | Textual/Markdown & versioned deliverables (`grill_*.md`, `plan_*.md`, sub-agent reports) | Transient, git-ignored | `adk-artifact`, `/grill`, `/plan`, `/artifact` |
 | `media/` | Binary assets (PNG, MP3, MP4) | Transient, git-ignored | `media` sub-agent |
 | `wiki/` | Durable knowledge base | Persistent, versioned | `search_wiki` / wiki tools |
+
+**Native ADK & REST Capabilities:**
+- **Crash-Safe Versioning:** Artifacts written through `FileArtifactService` create immutable version files (`v1.json`, `v2.json`, ...) with atomic link swaps.
+- **REST Endpoints:** Query session artifacts via `GET /api/sessions/{app}/{user}/{session}/artifacts` or retrieve content with `GET /api/sessions/{app}/{user}/{session}/artifacts/{name}`.
+- **Agent Tool (`load_artifacts`):** Agents can load stored artifacts programmatically during reasoning turns.
 
 **`/artifact` subcommands:**
 
 ```bash
 /artifact list [dir]               # List artifacts (default: artifacts/)
-/artifact view <path>              # Preview artifact file contents
+/artifact view <path>              # Preview artifact file contents (auto-unpacks adk-artifact json)
 /artifact promote <src> <wiki_dst> # Copy artifact into wiki/ knowledge base
 /artifact clean [dir]              # Remove all artifact files in directory
 ```

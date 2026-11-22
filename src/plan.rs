@@ -18,7 +18,7 @@ impl Default for PlanSpec {
     fn default() -> Self {
         Self {
             task: String::new(),
-            out_path: PathBuf::from("PLAN.md"),
+            out_path: PathBuf::from("artifacts/plan_untitled.md"),
         }
     }
 }
@@ -71,7 +71,7 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
     }
 
     let mut task_parts = Vec::new();
-    let mut out_path = PathBuf::from("PLAN.md");
+    let mut custom_out_path = None;
 
     let mut idx = 0;
     while idx < tokens.len() {
@@ -81,9 +81,9 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
             if idx >= tokens.len() {
                 anyhow::bail!("Missing value for --out");
             }
-            out_path = PathBuf::from(&tokens[idx]);
+            custom_out_path = Some(PathBuf::from(&tokens[idx]));
         } else if let Some(val) = tok.strip_prefix("--out=") {
-            out_path = PathBuf::from(val);
+            custom_out_path = Some(PathBuf::from(val));
         } else if tok.starts_with('-') {
             anyhow::bail!("Unknown option: {}", tok);
         } else {
@@ -96,8 +96,11 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
         anyhow::bail!("Missing task description. Usage: /plan \"<task>\" [--out <path>]");
     }
 
+    let task = task_parts.join(" ");
+    let out_path = custom_out_path.unwrap_or_else(|| crate::artifact::default_plan_path(&task));
+
     Ok(Some(PlanSpec {
-        task: task_parts.join(" "),
+        task,
         out_path,
     }))
 }
@@ -194,11 +197,17 @@ async fn run_plan_inner(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::R
     println!("  Output:   {}", spec.out_path.display());
     println!();
 
-    // Check if GRILL.md exists in current working directory
-    let grill_context = tokio::fs::read_to_string("GRILL.md").await.ok();
-    if grill_context.is_some() {
+    // Check for GRILL decisions in artifacts/ or root GRILL.md
+    let grill_path = crate::artifact::default_grill_path(&spec.task);
+    let grill_context = if let Ok(content) = tokio::fs::read_to_string(&grill_path).await {
+        println!("  [plan] Incorporating decisions from {}.", grill_path.display());
+        Some(content)
+    } else if let Ok(content) = tokio::fs::read_to_string("GRILL.md").await {
         println!("  [plan] Incorporating existing GRILL.md decisions.");
-    }
+        Some(content)
+    } else {
+        None
+    };
 
     // Always start a fresh session for planning to keep clean context
     client.new_session().await?;
@@ -256,7 +265,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(spec.task, "Add JWT authentication");
-        assert_eq!(spec.out_path, PathBuf::from("PLAN.md"));
+        assert_eq!(spec.out_path, PathBuf::from("artifacts/plan_add_jwt_authentication.md"));
     }
 
     #[test]
