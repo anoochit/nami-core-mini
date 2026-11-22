@@ -1,5 +1,6 @@
 mod agent;
 mod api_client;
+mod artifact;
 mod cli;
 mod compaction;
 mod config;

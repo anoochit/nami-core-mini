@@ -3,3 +3,4 @@ adk-rust/*
 target/*
 nami.db
 /media/
+/artifacts/

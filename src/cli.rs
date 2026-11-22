@@ -514,6 +514,7 @@ pub fn is_builtin_command(line: &str) -> bool {
             | "/grill"
             | "/plan"
             | "/goal"
+            | "/artifact"
     )
 }
 
@@ -598,6 +599,7 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             println!("  /grill    - Interview to clarify requirements and write GRILL.md");
             println!("  /plan     - Generate structured implementation plan (PLAN.md)");
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
+            println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
             println!("  exit      - Exit Nami");
             if !config.commands.is_empty() {
@@ -718,6 +720,61 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             continue;
         }
 
+        if trimmed == "/artifact" || trimmed.starts_with("/artifact ") {
+            let rest = trimmed.strip_prefix("/artifact").unwrap().trim();
+            match crate::artifact::tokenize_artifact_args(rest) {
+                Ok(crate::artifact::ArtifactCommand::Help) => {
+                    println!("Artifact Commands:");
+                    println!("  /artifact list [dir]               - List artifacts in directory (default: artifacts)");
+                    println!("  /artifact view <path>              - Preview artifact file contents");
+                    println!("  /artifact promote <src> <wiki_dst> - Copy artifact to wiki knowledge base");
+                    println!("  /artifact clean [dir]              - Remove all artifact files in directory");
+                    println!("  /artifact --help                   - Show this help message\n");
+                }
+                Ok(crate::artifact::ArtifactCommand::List { dir }) => {
+                    match crate::artifact::list_artifacts(&dir) {
+                        Ok(items) if items.is_empty() => {
+                            println!("No artifacts found in `{}`.\n", dir.display());
+                        }
+                        Ok(items) => {
+                            println!("Artifacts in `{}` ({} items):", dir.display(), items.len());
+                            for (path, size) in items {
+                                println!("  {} ({})", path.display(), crate::artifact::format_size(size));
+                            }
+                            println!();
+                        }
+                        Err(e) => eprintln!("Error listing artifacts: {}\n", e),
+                    }
+                }
+                Ok(crate::artifact::ArtifactCommand::View { path }) => {
+                    match crate::artifact::view_artifact(&path) {
+                        Ok(content) => {
+                            println!("--- Artifact: {} ---", path.display());
+                            println!("{content}");
+                            println!("--- End of Artifact ---\n");
+                        }
+                        Err(e) => eprintln!("Error viewing artifact: {}\n", e),
+                    }
+                }
+                Ok(crate::artifact::ArtifactCommand::Clean { dir }) => {
+                    match crate::artifact::clean_artifacts(&dir) {
+                        Ok(count) => println!("Cleaned {} artifact item(s) from `{}`.\n", count, dir.display()),
+                        Err(e) => eprintln!("Error cleaning artifacts: {}\n", e),
+                    }
+                }
+                Ok(crate::artifact::ArtifactCommand::Promote { src, target }) => {
+                    match crate::artifact::promote_artifact(&src, &target) {
+                        Ok(()) => println!("Successfully promoted artifact `{}` -> `{}`.\n", src.display(), target.display()),
+                        Err(e) => eprintln!("Error promoting artifact: {}\n", e),
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error: {}\n", e);
+                }
+            }
+            continue;
+        }
+
         if trimmed == "/skills" || trimmed.starts_with("/skills ") {
             match list_skills(std::path::Path::new(".")) {
                 Ok(lines) if lines.is_empty() => {
@@ -752,22 +809,34 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             trimmed.to_string()
         };
 
-        let response = match client.run_stream(&prompt_text).await {
-            Ok(res) => res,
-            Err(e) => {
-                eprintln!("\n[error] {}\n", e);
-                continue;
-            }
+        let stream_fut = async {
+            let response = client.run_stream(&prompt_text).await?;
+            let (stats, ans) = render_stream_response(response, config.cli.display_options()).await;
+            Ok::<_, anyhow::Error>((stats, ans))
         };
 
-        let (stats, _) = render_stream_response(response, config.cli.display_options()).await;
-        if let Some(tokens) = stats.tokens {
-            session_tokens.accumulate(&tokens);
-            session_turns += 1;
-        }
-        if let Some(line) = stats_line(&stats) {
-            print!("\n\n{line}");
-            io::stdout().flush().ok();
+        tokio::select! {
+            res = stream_fut => {
+                match res {
+                    Ok((stats, _)) => {
+                        if let Some(tokens) = stats.tokens {
+                            session_tokens.accumulate(&tokens);
+                            session_turns += 1;
+                        }
+                        if let Some(line) = stats_line(&stats) {
+                            print!("\n\n{line}");
+                            io::stdout().flush().ok();
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("\n[error] {}\n", e);
+                    }
+                }
+            }
+            _ = tokio::signal::ctrl_c() => {
+                // ยกเลิก turn ปัจจุบันเมื่อผู้ใช้กด Ctrl-C โดยไม่ทำให้ Nami REPL หลุด
+                println!("\n\n⏹️  Turn cancelled (Ctrl-C). Returning to chat.");
+            }
         }
         println!("\n");
     }
