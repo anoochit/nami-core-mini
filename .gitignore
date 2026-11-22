@@ -4,3 +4,4 @@ target/*
 nami.db
 /media/
 /artifacts/
+/generated/
