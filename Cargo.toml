@@ -12,12 +12,12 @@ adk-server = { path = "adk-rust/adk-server", features = ["background"] }
 adk-runner = { path = "adk-rust/adk-runner" }
 adk-devtools = { path = "adk-rust/adk-devtools" }
 adk-retry-reflect = { path = "adk-rust/adk-retry-reflect" }
-# wire client สำหรับเครื่องมือ media (image/TTS) — umbrella ไม่ re-export
-# `GeminiClient`/`ContentBuilder` ออกมา จึงต้องพึ่ง crate ตรง (เวอร์ชันเดียวกับกราฟอยู่แล้ว)
-# feature `interactions` เปิดสำหรับ video (gemini-omni รับเฉพาะ Interactions API)
+# Wire client for media tools (image/TTS) — umbrella does not re-export
+# `GeminiClient`/`ContentBuilder` directly, so direct dependency is required.
+# feature `interactions` enabled for video (gemini-omni requires Interactions API).
 adk-gemini = { path = "adk-rust/adk-gemini", features = ["interactions"] }
-# `enhanced-plugins` ปิดอยู่ใน adk-rust 2.3.0 (feature `plugin` ไม่ได้ forward มาที่ adk-agent)
-# จึงต้องเปิดโดยตรงผ่าน dependency นี้ — feature unification จะ apply กับ adk-agent เดียวในกราฟ
+# `enhanced-plugins` disabled by default in adk-rust 2.3.0 (feature `plugin` was not forwarded to adk-agent).
+# Explicitly activated here — feature unification applies across the workspace graph.
 adk-agent = { path = "adk-rust/adk-agent", features = ["enhanced-plugins"] }
 tokio = { version = "1.42", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }

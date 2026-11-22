@@ -32,8 +32,8 @@ impl NamiMemory {
 
         // Index Markdown files from wiki/ into Memory Store
         if wiki_dir.exists() {
-            // WalkDir เป็น blocking traversal — ย้ายไปรันบน blocking thread pool
-            // เพื่อไม่ให้ไปยึด Tokio runtime worker
+            // WalkDir is a blocking traversal — run on blocking thread pool
+            // to avoid blocking Tokio runtime workers
             let wiki_dir = wiki_dir.to_path_buf();
             let md_files = tokio::task::spawn_blocking(move || {
                 WalkDir::new(wiki_dir)
@@ -47,7 +47,7 @@ impl NamiMemory {
             .context("Wiki indexing traversal failed")?;
 
             for file_path in md_files {
-                // ใช้ tokio::fs กัน blocking call ภายใน async task
+                // Use tokio::fs to avoid blocking calls inside async task
                 let content = tokio::fs::read_to_string(&file_path)
                     .await
                     .with_context(|| format!("Failed to read wiki document: {:?}", file_path))?;

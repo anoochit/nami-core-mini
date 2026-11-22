@@ -12,15 +12,15 @@ impl WorkspaceGuard {
     pub fn new(allowed_paths: Vec<PathBuf>, read_only: bool) -> Result<Self> {
         let mut allowed_roots = Vec::new();
         for path in allowed_paths {
-            // ถ้า root ที่ประกาศยังไม่มีบนดิสก์ ให้สร้างก่อน (เช่น ./wiki/)
-            // เพื่อให้ canonicalize ได้สำเร็จและได้ path สัมบูรณ์เสมอ
+            // If configured root does not exist on disk yet, create it first (e.g. ./wiki/)
+            // so canonicalization succeeds and always yields an absolute path.
             if !path.exists() {
                 std::fs::create_dir_all(&path)
                     .with_context(|| format!("Failed to create allowed workspace root: {:?}", path))?;
             }
-            // canonicalize ต้องสำเร็จเท่านั้น: root แบบสัมพัทธ์ (เช่น "./") เมื่อเทียบกับ
-            // path เป้าหมายแบบสัมบูรณ์ด้วย starts_with() จะล้มเหลวเสมอ (access denied ทั้งหมด)
-            // เดิม fallback เป็น raw PathBuf ทำให้เกิดช่องโหว่นี้ — จึงต้อง fail fast เสมอ
+            // Canonicalization must succeed: relative root (e.g. "./") compared against
+            // absolute target path with starts_with() will always fail (causing total access denial).
+            // Previously falling back to raw PathBuf caused this vulnerability — fail fast instead.
             let canonical = std::fs::canonicalize(&path)
                 .with_context(|| format!("Failed to canonicalize workspace root: {:?}", path))?;
             tracing::debug!("Workspace root allowed: {:?}", canonical);
@@ -51,8 +51,8 @@ impl WorkspaceGuard {
                     .ok_or_else(|| anyhow!("Invalid file name"))?,
             )
         } else {
-            // เป้าหมายที่ไม่มี parent และไม่มีบนดิสก์: resolve จาก cwd สัมพันธ์กับ
-            // เพื่อให้ผลลัพธ์เป็น absolute path ตรงกับรูปแบบของ allowed_roots เสมอ
+            // Target without parent and not on disk: resolve relative to cwd
+            // to ensure result is an absolute path matching allowed_roots format.
             std::env::current_dir()?.join(target_path)
         };
 
@@ -76,8 +76,8 @@ impl WorkspaceGuard {
 mod tests {
     use super::*;
 
-    // Regression: relative root (เช่น "./") ต้องถูก canonicalize เป็น absolute path ณ init
-    // มิฉะนั้น starts_with() จะเทียบ absolute target กับ root แบบสัมพัทธ์แล้ว fail ทั้งหมด
+    // Regression: relative root (e.g. "./") must be canonicalized to absolute path at init;
+    // otherwise starts_with() compares absolute target with relative root and fails completely.
     #[test]
     fn test_allowed_roots_are_canonicalized_to_absolute() {
         let guard = WorkspaceGuard::new(vec![PathBuf::from("./")], false).unwrap();
@@ -86,7 +86,7 @@ mod tests {
         }
     }
 
-    // Regression: root ที่ประกาศไว้แต่ยังไม่มีบนดิสก์ ต้องถูกสร้างแล้ว canonicalize
+    // Regression: declared root that does not exist yet on disk must be created and canonicalized
     #[test]
     fn test_new_creates_missing_allowed_root() {
         let dir = std::env::temp_dir().join(format!("nami_ws_test_{}", std::process::id()));
@@ -103,7 +103,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // validate_path บนไฟล์ที่มีอยู่จริงภายใต้ root แบบสัมพัทธ์ ต้องผ่าน
+    // validate_path on an existing file inside relative root must succeed
     #[test]
     fn test_validate_existing_file_within_relative_root() {
         let guard = WorkspaceGuard::new(vec![PathBuf::from("./")], false).unwrap();
@@ -113,7 +113,7 @@ mod tests {
         assert!(validated.ends_with("Cargo.toml"));
     }
 
-    // ไฟล์นอก root ต้องถูกปฏิเสธเสมอ (ทั้งแบบสัมพัทธ์ ../ และ absolute นอก workspace)
+    // Files outside root must be rejected (both relative ../ and absolute paths outside workspace)
     #[test]
     fn test_validate_path_outside_root_rejected() {
         let guard = WorkspaceGuard::new(vec![PathBuf::from("./")], false).unwrap();
@@ -122,7 +122,7 @@ mod tests {
         assert!(guard.validate_path("../outside.txt", false).is_err());
     }
 
-    // โหมดอ่านอย่างเดียว: ต้องปฏิเสธการเขียน แต่ยังอ่านได้
+    // Read-only mode: must reject write operations but allow read operations
     #[test]
     fn test_read_only_mode_blocks_write() {
         let guard = WorkspaceGuard::new(vec![PathBuf::from("./")], true).unwrap();

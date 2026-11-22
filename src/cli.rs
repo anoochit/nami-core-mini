@@ -834,7 +834,7 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 }
             }
             _ = tokio::signal::ctrl_c() => {
-                // ยกเลิก turn ปัจจุบันเมื่อผู้ใช้กด Ctrl-C โดยไม่ทำให้ Nami REPL หลุด
+                // Cancel current turn when user presses Ctrl-C without exiting the Nami REPL
                 println!("\n\n⏹️  Turn cancelled (Ctrl-C). Returning to chat.");
             }
         }

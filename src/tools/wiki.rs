@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-/// Identity ที่ `NamiMemory::init` ใช้ index `wiki/*.md` — tool ต้องค้น identity เดียวกัน
-/// ไม่เช่นนั้น search จะว่างเปล่าเพราะ memory store แยกข้อมูลตาม (app_name, user_id)
+/// Identity used by `NamiMemory::init` to index `wiki/*.md` — tool must query the same identity
+/// so search is not empty (memory store isolates entries by app_name and user_id).
 const WIKI_APP_NAME: &str = "nami_app";
 const WIKI_USER_ID: &str = "global_wiki";
 
@@ -144,7 +144,7 @@ mod tests {
     #[tokio::test]
     async fn test_search_wiki_ignores_other_memory_scopes() {
         // Entry stored under a different (app_name, user_id) must not surface —
-        // ต้องค้นเฉพาะ scope ที่ wiki indexer ใช้จริง
+        // must search exclusively within the scope used by wiki indexer.
         use adk_memory::MemoryEntry;
         let service = test_service();
         service

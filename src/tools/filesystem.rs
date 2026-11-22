@@ -78,12 +78,12 @@ pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
                 command.current_dir(work_dir);
                 command.stdout(std::process::Stdio::piped());
                 command.stderr(std::process::Stdio::piped());
-                // kill_on_drop จำเป็นเมื่อ timeout: future ถูก drop แล้ว child ต้องถูก kill
-                // ไม่เช่นนั้น process ค้างอยู่บนเครื่อง (orphan process)
+                // kill_on_drop is required on timeout: when future is dropped, child must be killed
+                // to avoid leaving orphan processes on the machine
                 command.kill_on_drop(true);
 
-                // กำหนด timeout กันคำสั่งห้อย (เช่น interactive prompt / infinite loop)
-                // ระบบรัน unattended ไม่มีมนุษย์กด Ctrl-C ให้ได้
+                // Command timeout prevents hanging commands (e.g. interactive prompts / infinite loops)
+                // in unattended execution where no human can press Ctrl-C
                 const COMMAND_TIMEOUT: Duration = Duration::from_secs(600);
                 let output = match tokio::time::timeout(COMMAND_TIMEOUT, command.output()).await {
                     Ok(Ok(out)) => out,
@@ -234,8 +234,8 @@ pub fn create_filesystem_toolset(guard: WorkspaceGuard) -> Vec<Arc<dyn Tool>> {
                     pattern.to_string()
                 };
 
-                // glob เป็น blocking filesystem I/O — ต้องรันบน blocking thread pool
-                // กัน thread starvation ของ Tokio runtime ภายใต้โหลดหนัก
+                // glob is a blocking filesystem I/O — run on blocking thread pool
+                // to prevent thread starvation on Tokio runtime under heavy load
                 let glob_pattern = full_pattern;
                 let matches = match tokio::task::spawn_blocking(move || {
                     let mut found = Vec::new();

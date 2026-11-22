@@ -88,7 +88,7 @@ The implementation is pure filesystem I/O — no network, no agent turns, no tok
 ```rust
 // src/artifact.rs
 pub fn list_artifacts(dir: &Path) -> anyhow::Result<Vec<(PathBuf, u64)>> {
-    // ค้นหาไฟล์ทั้งหมดใน artifacts/ แบบ recursive พร้อม byte sizes
+    // Recursively list all files in artifacts/ with byte sizes
     let mut stack = vec![dir.to_path_buf()];
     while let Some(current_dir) = stack.pop() {
         for entry in fs::read_dir(&current_dir)? {
@@ -164,15 +164,15 @@ Three colocated tests cover the full CRUD and `adk-artifact` integration surface
 // src/artifact.rs
 #[test]
 fn test_tokenize_artifact_args() {
-    // โปรแกรมแปลง /artifact <subcommand> เป็น ArtifactCommand enum
-    // ตรวจสอบ: list, ls, view, cat, clean, clear, promote, --help
+    // Tokenize /artifact <subcommand> into ArtifactCommand enum
+    // Tests: list, ls, view, cat, clean, clear, promote, --help
     assert_eq!(tokenize_artifact_args("list").unwrap(), ArtifactCommand::List { ... });
     assert_eq!(tokenize_artifact_args("promote src wiki").unwrap(), ArtifactCommand::Promote { ... });
 }
 
 #[tokio::test]
 async fn test_adk_artifact_service_integration() -> anyhow::Result<()> {
-    // ทดสอบ FileArtifactService: save version 1 & 2 -> list -> load latest / load v1
+    // Test FileArtifactService: save version 1 & 2 -> list -> load latest / load v1
     let service = create_file_artifact_service(&base_dir)?;
     let v1 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v1").await?;
     let v2 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v2").await?;
@@ -183,7 +183,7 @@ async fn test_adk_artifact_service_integration() -> anyhow::Result<()> {
 
 #[test]
 fn test_artifact_crud_operations() -> anyhow::Result<()> {
-    // สร้างไฟล์ชั่วคราว → list → view → promote → clean → ตรวจสอบ 0 ไฟล์
+    // Create temporary files -> list -> view -> promote -> clean -> verify 0 files left
     ...
     assert_eq!(list.len(), 2);
     assert_eq!(content, "# Test 1\nHello world");
