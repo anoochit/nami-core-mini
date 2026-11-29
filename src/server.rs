@@ -1,16 +1,36 @@
-use adk_rust::Agent;
 use adk_artifact::ArtifactService;
 use adk_runner::Runner;
-use adk_rust::server::background::{
-    BackgroundState, CronState, start_cron_scheduler,
-};
+use adk_rust::Agent;
+use adk_rust::server::auth_bridge::{RequestContext, RequestContextError, RequestContextExtractor};
+use adk_rust::server::background::{BackgroundState, CronState, start_cron_scheduler};
 use adk_rust::server::{ServerBuilder, ServerConfig};
 use adk_session::SqliteSessionService;
+use adk_surface::{LocalSource, SurfaceEngine};
 use axum::Router;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::config::NamiConfig;
+
+/// Single-user local identity extractor so `/api/surface/*` routes receive a `RequestContext`.
+struct LocalUserExtractor {
+    user_id: String,
+}
+
+#[adk_rust::async_trait]
+impl RequestContextExtractor for LocalUserExtractor {
+    async fn extract(
+        &self,
+        _parts: &axum::http::request::Parts,
+    ) -> Result<RequestContext, RequestContextError> {
+        Ok(RequestContext {
+            user_id: self.user_id.clone(),
+            scopes: vec!["operator".to_string(), "admin".to_string()],
+            metadata: HashMap::new(),
+        })
+    }
+}
 
 pub struct NamiServer {
     pub base_url: String,
@@ -27,7 +47,10 @@ pub fn build_server_config(
     let mut server_config = ServerConfig::new(
         Arc::new(adk_rust::SingleAgentLoader::new(agent)),
         session_service,
-    );
+    )
+    .with_request_context(Arc::new(LocalUserExtractor {
+        user_id: config.cli.user_id.clone(),
+    }));
     if let Some(artifact_svc) = artifact_service {
         server_config = server_config.with_artifact_service(artifact_svc);
     }
@@ -58,7 +81,7 @@ pub fn build_app(
     let mut runner_builder = Runner::builder()
         .app_name("nami")
         .agent(agent.clone())
-        .session_service(session_service);
+        .session_service(session_service.clone());
 
     if let Some(ref artifact_svc) = artifact_service {
         runner_builder = runner_builder.artifact_service(artifact_svc.clone());
@@ -67,8 +90,7 @@ pub fn build_app(
     let runner = Arc::new(runner_builder.build()?);
 
     let agent_name = agent.name();
-    let mut background = BackgroundState::new()
-        .with_agent(agent_name, runner.clone());
+    let mut background = BackgroundState::new().with_agent(agent_name, runner.clone());
 
     if agent_name != "nami" {
         background = background.with_agent("nami", runner.clone());
@@ -77,7 +99,16 @@ pub fn build_app(
     let cron = CronState::new(background.clone());
     start_cron_scheduler(cron.clone());
 
+    // สร้าง LocalSource และ SurfaceEngine สำหรับเชื่อมต่อ Web Home UI (/ui/) และ API (/api/surface/*)
+    let source = LocalSource::builder("nami")
+        .sessions(session_service)
+        .runner(runner)
+        .build()?;
+    let engine = SurfaceEngine::builder(Arc::new(source)).build();
+
     let app = ServerBuilder::new(server_config)
+        .add_api_routes(adk_surface::web::router(engine))
+        .add_root_routes(adk_surface::web::home())
         .with_background_runs(background)
         .with_cron_jobs(cron)
         .enable_shutdown_endpoint()
@@ -222,5 +253,52 @@ mod tests {
         assert!(server_config.is_ok());
 
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_build_app_mounts_surface_web_and_api() {
+        let session_svc = Arc::new(SqliteSessionService::new(":memory:").await.unwrap());
+
+        struct DummyAgent;
+        #[adk_rust::async_trait]
+        impl Agent for DummyAgent {
+            fn name(&self) -> &str {
+                "nami"
+            }
+            fn description(&self) -> &str {
+                "dummy agent"
+            }
+            fn sub_agents(&self) -> &[Arc<dyn Agent>] {
+                &[]
+            }
+            async fn run(
+                &self,
+                _ctx: Arc<dyn adk_rust::InvocationContext>,
+            ) -> adk_rust::Result<adk_rust::EventStream> {
+                Ok(Box::pin(futures::stream::empty()))
+            }
+        }
+
+        let config = NamiConfig::load_default().unwrap();
+        let app = build_app(Arc::new(DummyAgent), session_svc, None, &config).unwrap();
+        let server = NamiServer::start(app, "127.0.0.1", 0).await.unwrap();
+
+        let client = reqwest::Client::new();
+
+        let ui_resp = client
+            .get(format!("{}/ui/", server.base_url))
+            .send()
+            .await
+            .unwrap();
+        assert!(ui_resp.status().is_success());
+
+        let status_resp = client
+            .get(format!("{}/api/surface/status", server.base_url))
+            .send()
+            .await
+            .unwrap();
+        assert!(status_resp.status().is_success());
+
+        server.shutdown().await;
     }
 }

@@ -300,7 +300,7 @@ fn default_compaction_interval() -> u32 {
     4
 }
 fn default_overlap_size() -> u32 {
-    2
+    0
 }
 fn default_context_window() -> u64 {
     1_048_576

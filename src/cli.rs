@@ -606,7 +606,7 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 println!();
                 println!("Custom Shortcuts (nami.json):");
                 for (name, template) in &config.commands {
-                    println!("  /{:<8} - {}", name, truncate_line(template, 60));
+                    println!("  /{:<8} - {}", name, template);
                 }
             }
             println!();

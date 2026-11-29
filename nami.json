@@ -1,5 +1,5 @@
 {
-  "name": "nami-mini",
+  "name": "nami",
   "version": "0.1.1",
   "provider": "google",
   "model": "gemini-3.5-flash",

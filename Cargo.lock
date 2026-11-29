@@ -3783,7 +3783,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "nami"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "adk-agent",
  "adk-artifact",
@@ -3795,6 +3795,7 @@ dependencies = [
  "adk-rust",
  "adk-server",
  "adk-session",
+ "adk-surface",
  "anyhow",
  "axum",
  "base64 0.22.1",
