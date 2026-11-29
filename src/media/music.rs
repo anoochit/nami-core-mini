@@ -87,7 +87,7 @@ pub async fn generate(
     let mut text: Option<String> = None;
     for part in candidate.content.parts.clone().unwrap_or_default() {
         match part {
-            Part::InlineData { inline_data } if inline_data.mime_type.starts_with("audio/") => {
+            Part::InlineData { inline_data, .. } if inline_data.mime_type.starts_with("audio/") => {
                 if track.is_some() {
                     continue; // Keep first track only
                 }

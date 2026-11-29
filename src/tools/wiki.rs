@@ -106,11 +106,7 @@ mod tests {
             .add_entry(
                 WIKI_APP_NAME,
                 WIKI_USER_ID,
-                MemoryEntry {
-                    content: Content::new("user").with_text(text),
-                    author: "wiki_indexer".to_string(),
-                    timestamp: chrono::Utc::now(),
-                },
+                MemoryEntry::new(Content::new("user").with_text(text), "wiki_indexer"),
             )
             .await
             .unwrap();
@@ -151,11 +147,10 @@ mod tests {
             .add_entry(
                 "other_app",
                 "other_user",
-                MemoryEntry {
-                    content: Content::new("user").with_text("Wiki [leak.md]: secret entry"),
-                    author: "wiki_indexer".to_string(),
-                    timestamp: chrono::Utc::now(),
-                },
+                MemoryEntry::new(
+                    Content::new("user").with_text("Wiki [leak.md]: secret entry"),
+                    "wiki_indexer",
+                ),
             )
             .await
             .unwrap();

@@ -110,7 +110,7 @@ pub async fn generate(
 
     let mut speech: Vec<GeneratedSpeech> = Vec::new();
     for part in candidate.content.parts.clone().unwrap_or_default() {
-        if let Part::InlineData { inline_data } = part {
+        if let Part::InlineData { inline_data, .. } = part {
             let data = base64::Engine::decode(
                 &base64::engine::general_purpose::STANDARD,
                 &inline_data.data,

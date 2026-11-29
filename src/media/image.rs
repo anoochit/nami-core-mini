@@ -82,7 +82,7 @@ pub async fn generate(
     let mut text: Option<String> = None;
     for part in candidate.content.parts.clone().unwrap_or_default() {
         match part {
-            Part::InlineData { inline_data } => {
+            Part::InlineData { inline_data, .. } => {
                 let data = base64::Engine::decode(
                     &base64::engine::general_purpose::STANDARD,
                     &inline_data.data,

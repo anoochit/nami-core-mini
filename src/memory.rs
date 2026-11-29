@@ -58,12 +58,10 @@ impl NamiMemory {
                 tracing::info!("Indexing Local Wiki Document: {}", doc_name);
 
                 // Save wiki document into Long-term Memory
-                let memory_entry = MemoryEntry {
-                    content: Content::new("user")
-                        .with_text(format!("Wiki [{}]: {}", doc_name, content)),
-                    author: "wiki_indexer".to_string(),
-                    timestamp: chrono::Utc::now(),
-                };
+                let memory_entry = MemoryEntry::new(
+                    Content::new("user").with_text(format!("Wiki [{}]: {}", doc_name, content)),
+                    "wiki_indexer",
+                );
                 memory_service
                     .add_entry("nami_app", "global_wiki", memory_entry)
                     .await?;
