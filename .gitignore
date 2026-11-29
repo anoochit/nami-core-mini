@@ -2,6 +2,7 @@ adk-rust/*
 .env
 target/*
 nami.db
+nami.db*
 /media/
 /artifacts/
 /generated/
