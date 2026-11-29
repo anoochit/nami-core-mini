@@ -117,7 +117,7 @@ Edit `nami.json` to configure model names, system instructions, enabled tools, M
 Interactive sessions in `nami chat` support built-in slash commands:
 
 | Command | Effect |
-|---------|--------|
+| --------- | -------- |
 | `/new` | Start a new conversation session (resets `/stats` counters) |
 | `/session` | Show current server URL, app name, and session ID |
 | `/stats` | Show token usage for the current session (prompt, output, thinking, total) |
@@ -138,12 +138,13 @@ Custom prompt shortcuts (e.g. `/review`, `/summarize`, `/wiki`) are declared in 
 Nami uses a layered output storage strategy backed by `adk-artifact` to keep the conversation context lean and deliverables organized:
 
 | Directory | Type | Lifecycle | Managed By |
-|-----------|------|-----------|------------|
+| ----------- | ------ | ----------- | ------------ |
 | `artifacts/` | Textual/Markdown & versioned deliverables (`grill_*.md`, `plan_*.md`, sub-agent reports) | Transient, git-ignored | `adk-artifact`, `/grill`, `/plan`, `/artifact` |
 | `media/` | Binary assets (PNG, MP3, MP4) | Transient, git-ignored | `media` sub-agent |
 | `wiki/` | Durable knowledge base | Persistent, versioned | `search_wiki` / wiki tools |
 
 **Native ADK & REST Capabilities:**
+
 - **Crash-Safe Versioning:** Artifacts written through `FileArtifactService` create immutable version files (`v1.json`, `v2.json`, ...) with atomic link swaps.
 - **REST Endpoints:** Query session artifacts via `GET /api/sessions/{app}/{user}/{session}/artifacts` or retrieve content with `GET /api/sessions/{app}/{user}/{session}/artifacts/{name}`.
 - **Agent Tool (`load_artifacts`):** Agents can load stored artifacts programmatically during reasoning turns.
