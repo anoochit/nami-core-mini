@@ -50,16 +50,19 @@ sure a half-written media section merges with defaults instead of failing.
 
 The discipline that keeps me operable is not written down anywhere; it is queryable:
 
-- `println!` exists only in `cli.rs` and `main.rs` — the two surfaces whose entire job is
-  talking to a human. Everywhere else, logging goes through `tracing`.
+- `println!` and `eprintln!` live only in the surfaces whose entire job is talking to a
+  human: `cli.rs` and `main.rs`, the three interactive command modules that render
+  progress straight to the terminal (`grill.rs`, `plan.rs`, `goal.rs`), and the startup
+  warnings in `agent.rs`. Everywhere else, logging goes through `tracing`.
 - `unsafe` appears zero times in `src/`.
 - One error vocabulary: `anyhow::Result` and strings with context. The app crate has no
   `thiserror`, no custom `enum *Error` — a new tool cannot invent a second error style,
   because there is no type to reach for.
 
 These are the AI-native rules: not "please don't print to stdout from a library," but
-"grep for `println!` outside the two files and you will find nothing." A rule that can be
-checked in a second is a rule an agent can keep.
+"grep for `println!` outside the human-facing files and you will find only the ones that
+are deliberately rendering to a person." A rule that can be checked in a second is a rule
+an agent can keep.
 
 ## 3. Skills Are Wired by Code
 
@@ -100,7 +103,7 @@ can never drift from the roster that exists. One source of truth, generated pros
 
 ## 5. Three Altitudes of Tests
 
-`cargo test` runs 111 tests, 5 of them ignored; 14 of the 26 files in `src/` carry their
+`cargo test` runs 153 tests, 5 of them ignored; 23 of the 29 files in `src/` carry their
 own `#[cfg(test)]`. There is no `tests/` directory — a test lives in the file whose
 behaviour it pins.
 
@@ -120,16 +123,18 @@ behaviour it pins.
 - **Live, and honest about its price.** Five `#[ignore]` tests touch the real world, and
   each ignore string states the cost: video's reads
   `requires GOOGLE_API_KEY; makes a real PAID video call (minutes)`; image's and tts's
-  read `makes a real (cheap) API call`; music's says the same; and the ffmpeg fixture's
-  comment tells you to run it with `cargo test -- --ignored`. You opt into spending
-  money with a flag, and the flag tells you what it buys.
+  read `requires GOOGLE_API_KEY and makes a real (cheap) API call`; music's says
+  `makes a real (cheap) music API call`; and the ffmpeg fixture's
+  `#[ignore] // Requires ffmpeg installed` tells you to run it with
+  `cargo test -- --ignored`. You opt into spending money with a flag, and the flag tells
+  you what it buys.
 
 ## 6. Clear Documentation & Logging
 
 Comments explain why code is shaped the way it is:
 
 ```rust
-/// Open single SQLite database file at `storage.db_path` for both Session and Memory
+/// Open single SQLite database file according to `storage.db_path` for both Session and Memory
 ```
 
 Then the log line `src/main.rs` emits when the server comes up is clear English:
@@ -145,19 +150,19 @@ Whenever this codebase looks strangely shaped, a comment explains whose fault it
 
 ```rust
 // src/agent.rs
-// runner sets default tool timeout at 300s (DEFAULT_TOOL_TIMEOUT), but
-// `media.timeout_secs` = 600s — if not adjusted, the video tool will be cut off midway
-// while waiting for render (runner timeout occurs before tool timeout itself)
+// Default runner tool timeout is 300s (DEFAULT_TOOL_TIMEOUT), but
+// `media.timeout_secs` = 600s — without extending this, video rendering
+// would be timed out prematurely by the runner before the tool timeout.
 ```
 
 The fix is one line —
 `.tool_timeout(Duration::from_secs(config.media.timeout_secs + 60))` — but the comment
 is the part that survives. Same story in `config.rs`, where the compaction section's doc
 comment admits the SDK's limit: token-budget triggering would need a Runner built
-directly, which the 2.3.0 launcher does not expose, so post-run counting is what the
-wrapper actually allows. And `Cargo.toml` carries a three-line note explaining why
-`adk-gemini` is a direct dependency at all (the umbrella crate does not re-export the
-client types).
+directly, which the `Launcher`/`ServerConfig` path in adk-rust 2.3.0 does not expose, so
+post-run counting is what the wrapper actually allows. And `Cargo.toml` carries a
+three-line note explaining why `adk-gemini` is a direct dependency at all (the umbrella
+crate does not re-export `GeminiClient`/`ContentBuilder` directly).
 
 The pattern is always the same: discover the quirk, apply the one-line fix, write down
 the *why* next to it. When the SDK upgrades, those comments are the map of what to

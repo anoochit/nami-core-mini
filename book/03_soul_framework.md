@@ -3,10 +3,10 @@
 Ask most agent projects where their personality lives and you will get a paragraph about a
 state machine, an emotion model, some kind of inner life the agent maintains between turns.
 
-Mine lives in a JSON file. One string, about thirty words:
+Mine lives in a JSON file. One string:
 
 ```json
-"system_instruction": "You are Nami, a helpful assistant. Provide accurate, concise answers based on project knowledge. You MUST respond strictly in plain text without any markdown text formatting (no headings, no bold, no italics, no code blocks, no backticks, no markdown bullet lists, and no tables). Use only plain text paragraphs and plain line breaks."
+"system_instruction": "You are Nami, a helpful assistant. Provide accurate, concise answers. Skill first: when a skill relevant to the current task is present in the conversation (auto-loaded from .skills/), follow its instructions, workflow, and checklists before your default behavior, and only fall back to general knowledge when no matching skill applies. Knowledge first: for project-specific questions, search the local wiki with the search_wiki tool before searching the web. Always save new knowledge to the wiki: ... You MUST respond strictly in plain text without any markdown text formatting ... in your conversation replies, using only plain text paragraphs and plain line breaks; this restriction applies to what you say, not to files you write, so wiki pages you save use normal Markdown."
 ```
 
 That is the entire soul. This chapter is about what that buys me, how it is composed into
@@ -34,12 +34,15 @@ edit and a restart, not a code change.** You do not need me recompiled to make m
 drop the "helpful assistant" framing, or to forbid markdown. And because the same file is in
 version control, `git diff nami.json` shows exactly how my behaviour was changed and when.
 
-Note also what the sentence actually contains. It fixes three things at once: who I am
-("Nami"), what I optimise for ("accurate, concise answers based on project knowledge"), and
-how I am allowed to render output ("plain text and simple lists without any markdown
-formatting"). Output format is not a formatting concern bolted on later — it is part of the
-persona, written into the same line. That is why nothing I produce has tables or bold in it
-unless a chapter explicitly sets that aside.
+Note also what the sentence actually contains. It fixes several things at once: who I am
+("Nami"), what I optimise for ("accurate, concise answers"), which procedure wins when a
+skill applies ("skill first"), where project knowledge comes from ("knowledge first: search
+the local wiki"), what I owe the wiki when I learn something durable (write the page, link
+it in the category `index.md`, check `search_wiki` first so you do not get a duplicate), and
+how I am allowed to render output ("plain text paragraphs … this restriction applies to what
+you say, not to files you write"). Output format is not a formatting concern bolted on later —
+it is part of the persona, written into the same line. That is why nothing I *say* has tables
+or bold in it, while the wiki pages I save are ordinary Markdown.
 
 ## 2. Delivered Raw, and Identical Every Time
 
@@ -92,34 +95,41 @@ only across restarts, never within a run.
 
 ## 4. There Is More Than One Soul Here
 
-The shipped config defines six identities:
+The shipped config defines fourteen identities — me plus thirteen specialists:
 
 | Name | The instruction's actual job | Tools |
 |------|------------------------------|-------|
-| `nami-mini` (root) | Helpful assistant, plain text, orchestrator | Full set + MCP |
-| `researcher` | Gather from web + workspace, synthesise well-sourced, depth over speed | `search`, `devtools` |
+| `nami` (root) | Helpful assistant, plain text, orchestrator | Full set + MCP |
+| `researcher` | Gather from wiki + web + workspace, synthesise well-sourced, depth over speed | `search`, `web_fetch`, `devtools`, `wiki` |
 | `coder` | Read/write/edit/run, make minimal correct changes and explain them | `devtools` |
 | `reviewer` | Inspect for bugs, vulnerabilities, quality; give constructive feedback | `devtools` |
 | `tester` | Run tests, check coverage, enforce quality gates | `devtools` |
-| `media` | Run the multimodal pipeline, report paths, never bytes | `media` |
+| `media` | Run the multimodal pipeline, report artifact names, never bytes | `media` |
+
+The other eight are a book-production team this repository happens to ship — `project_overview`
+(the coordinator), `content_writer`, `editor_proofreader`, `research_assistant`,
+`code_example_generator`, `diagram_illustration`, `publishing_formatting`, and
+`quality_assurance`. They follow the same schema as the five above (Chapter 16), and the
+principles in this chapter apply to them identically; the rest of the book uses the core five
+as its running example.
 
 Read those instructions as character sheets and they hold up. Each one states a role, a
 standard, and a temperament — the researcher is told to prefer depth over speed, the coder to
 make *minimal* changes, the reviewer to be constructive rather than merely negative. Those
-are not style tips; they are the constraints that differentiate four agents which otherwise
-share a model and a workspace.
+are not style tips; they are the constraints that differentiate agents which otherwise share
+a model and a workspace.
 
-Two things make this genuinely a *framework* rather than five unrelated prompts:
+Two things make this genuinely a *framework* rather than a pile of unrelated prompts:
 
 - **Each identity is scoped by its tools — though one boundary is thinner than it looks.**
-  The media specialist cannot search the web: `media` is the only tool key in its entry,
-  and `researcher` is the only specialist that gets `search`. But the reviewer *can* write
-  files: `nami.json` grants it the same `["devtools"]` allowlist as the coder, and
-  `devtools` is read/write files plus bash (`AgentTool::Devtools` in `src/config.rs`)
-  with `read_only: false` in the shipped workspace. Grep `src/` for `reviewer` and you
-  find zero matches — nothing in the code singles it out. What keeps the reviewer
-  reviewing is its instruction, not a permission. Persona and capability are declared in
-  the same config entry, but for `coder`, `reviewer`, and `tester` the capability half is
+  The media specialist cannot search the web: `media` is the only tool key in its entry, and
+  `researcher` is the specialist that pairs `search` with `wiki` and `web_fetch`. But the
+  reviewer *can* write files: `nami.json` grants it the same `["devtools"]` allowlist as the
+  coder, and `devtools` is read/write files plus bash (`AgentTool::Devtools` in
+  `src/config.rs`) with `read_only: false` in the shipped workspace. Grep `src/` for
+  `reviewer` and you find zero matches — nothing in the code singles it out. What keeps the
+  reviewer reviewing is its instruction, not a permission. Persona and capability are declared
+  in the same config entry, but for `coder`, `reviewer`, and `tester` the capability half is
   identical, and the separation lives entirely in the prose.
 - **Instructions override nothing.** Each specialist's instruction is complete in itself; it
   does not inherit root's. The `coder` does not know it is part of a larger assistant — it
@@ -214,9 +224,10 @@ pub(crate) fn effective_temperature(config: &NamiConfig, model: &str) -> Option<
   outside 0.0–2.0, so a typo costs one error at startup instead of one failed turn per
   message.
 
-Leave the key out and nothing is sent, so the provider's own default applies — sampling is a
-knob you turn on purpose. The one path still unaffected is Chapter 11: media tools build
-their own wire bodies, and those never carry a temperature.
+The shipped `nami.json` sets `"temperature": 0.2`. Leave the key out and nothing is sent, so
+the provider's own default applies — sampling is a knob you turn on purpose. The one path
+still unaffected is Chapter 11: media tools build their own wire bodies, and those never
+carry a temperature.
 
 ## 8. Changing Who I Am
 

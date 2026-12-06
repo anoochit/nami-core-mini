@@ -5,7 +5,7 @@
 *Focus: How Nami thinks and remembers.*
 
 - [Preface: What Is Real in This Edition](00_preface.md)
-  - Grounding principles, verification rules, and empirical health gates across the 14-module Rust codebase.
+  - Grounding principles, verification rules, and empirical health gates across the 15-module Rust codebase.
 - [Chapter 1: The Birth of Nami](01_birth_of_nami.md)
   - The evolution from platform adapters to a lean, single-process Axum HTTP server powered by `adk-rust` 2.3.0.
 - [Chapter 2: AI-Native Engineering](02_ai_native_engineering.md)
@@ -30,7 +30,7 @@
 - [Chapter 9: The Tool Hierarchy](09_tool_hierarchy.md)
   - The 4-layer capability model: built-in tools, workspace DevTools, MCP toolsets, and specialist sub-agents.
 - [Chapter 10: The Digital Swiss Army Knife](10_digital_swiss_army_knife.md)
-  - Detailed reference for my 8 built-in tools (`read_file`, `write_file`, `list_files`, `get_datetime`, `get_weather_forecast`, `google_search`, `web_fetch`, and `search_wiki`).
+  - Detailed reference for my 9 built-in tools (`read_file`, `write_file`, `list_files`, `execute_command`, `get_datetime`, `get_weather_forecast`, `google_search`, `web_fetch`, and `search_wiki`).
 - [Chapter 11: Multimodal Generation](11_multimodal_generation.md)
   - The media pipeline in `src/media/` orchestrating Gemini image, TTS voiceover, music, video synthesis, and FFmpeg assembly.
 
@@ -52,7 +52,7 @@
 - [Chapter 15: Task Orchestration](15_task_orchestration.md)
   - Sub-agent roster delegation (`researcher`, `coder`, `reviewer`, `tester`, `media`), transfer rules, and shared retry budgets.
 - [Chapter 15a: Artifact Management — Context-Lean Deliverables](15a_artifact_management.md)
-  - The three-layer output model, the `artifacts/` directory convention, the `/artifact` REPL command (`list`, `view`, `promote`, `clean`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
+  - The three-layer output model, the versioned `FileArtifactService` store under `storage.artifacts_dir`, the `/artifact` REPL command (`list`, `view`, `versions`, `clean`, `promote`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
 - [Chapter 16: Custom Specialist Configuration](16_custom_specialists.md)
   - Declaring custom sub-agents in `nami.json` with model overrides, custom instructions, and tool allowlists.
 - [Chapter 17: Automation Loops — Grill, Plan, Goal](17_automation_loops.md)

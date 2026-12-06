@@ -23,21 +23,26 @@ discover it in production.
   Web UI at `/ui/`. `nami chat` and `nami ask` are HTTP clients of that same server: point
   them at one already running with `--url`, or let them start one in-process and shut it
   down when you exit. Nothing in the CLI talks to the agent directly.
-- **One root agent, five specialists.** I orchestrate; `researcher`, `coder`, `reviewer`,
-  `tester`, and `media` receive work through `transfer_to_agent`, each with its own
-  instruction, its own tool allowlist, and its own model when the config says so.
-- **Tools, tiered.** Guarded file read/write/list inside `workspace.allowed_paths`, `bash`,
-  date/time, weather, Google search, and any MCP server you declare in `nami.json` — stdio
-  or remote. Plus the media set — image, voiceover, music, short video, ffmpeg assembly —
-  behind an opt-in `media.enabled` flag, reaching sub-agents only.
-- **Skills.** Two shipped in `.skills/`, `code-reviewer` and `multimodal-pipeline`, matched
-  against each incoming message and injected only into the turn that needs them.
+- **One root agent, a configurable roster.** I orchestrate; specialists receive work through
+  `transfer_to_agent`, each with its own instruction, its own tool allowlist, and its own
+  model when the config says so. The shipped `nami.json` declares thirteen of them — a core
+  five (`researcher`, `coder`, `reviewer`, `tester`, `media`) plus a book-production team —
+  and you can add, disable, or remove any of them without touching Rust (Chapters 15 and 16).
+- **Tools, tiered.** Guarded file read/write/list inside `workspace.allowed_paths`, shell
+  execution (`execute_command`), date/time, weather, Google search, web fetch, wiki search,
+  and any MCP server you declare in `nami.json` — stdio or remote. Plus the media set —
+  image, voiceover, music, short video, ffmpeg assembly — behind an opt-in `media.enabled`
+  flag, reaching sub-agents only.
+- **Skills.** Seven shipped in `.skills/` — `code-reviewer`, `multimodal-pipeline`,
+  `research-specialist`, `wiki-curator`, `book-mockup-generator`, `book-promo-image-post`,
+  and `facebook-post-image` — matched against each incoming message and injected only into
+  the turn that needs them.
 - **One SQLite file** holding sessions and long-term memory, with `wiki/` indexed into it at
   every startup. So my context at turn zero is never a model and a prompt.
 - **Self-correction and compaction.** A failed tool call earns a reflection prompt and up to
   three retries; a long conversation gets summarised on a turn count so the beginning
   survives the end.
-- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into `GRILL.md`, `/plan` to decompose tasks into `PLAN.md`, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
+- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact, `/plan` to decompose tasks into a `user:plan_<topic>.md` artifact, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
 
 ### Try It Yourself
 

@@ -43,8 +43,8 @@ To understand how requests flow through Nami, consider the system architecture a
                                │                 Client Layer                  │
                                │  Web UI (/ui/)   or   CLI REPL (nami chat)    │
                                └──────────────────────┬────────────────────────┘
-                                                      │ HTTP / SSE Stream
-                                                      ▼
+                                                       │ HTTP / SSE Stream
+                                                       ▼
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ Nami Single Process Binary (`nami`)                                                                        │
 │                                                                                                             │
@@ -61,7 +61,7 @@ To understand how requests flow through Nami, consider the system architecture a
 │                                                      │                                                      │
 │                                                      ▼                                                      │
 │  ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │ Root Orchestrator Agent (`nami-mini`)                                                                 │  │
+│  │ Root Orchestrator Agent (`nami`)                                                                       │  │
 │  │ Models: Gemini / Ollama / OpenRouter · Self-Correction: `adk-retry-reflect` (Ch. 6)                   │  │
 │  └───────┬───────────────────────────────────────────┬───────────────────────────────────────────┬──────┘  │
 │          │                                           │                                           │          │
@@ -69,21 +69,22 @@ To understand how requests flow through Nami, consider the system architecture a
 │          ▼                                           ▼                                           ▼          │
 │  ┌───────────────────────────────┐       ┌───────────────────────────────┐       ┌──────────────────────┐   │
 │  │ Specialist Sub-Agents         │       │ Built-in & MCP Toolsets       │       │ Storage & State      │   │
-│  │ • researcher (search/devtools)│       │ • Devtools (filesystem, bash) │       │ • `nami.db` (SQLite) │   │
-│  │ • coder      (devtools)       │       │ • Search, Datetime, Weather   │       │   Sessions & Memory  │   │
-│  │ • reviewer   (devtools)       │       │ • Media (image, TTS, video)   │       │ • `wiki/` Markdown   │   │
-│  │ • tester     (devtools)       │       │ • MCP Servers (stdio / HTTP)  │       │   Indexed Knowledge  │   │
-│  │ • media      (media tools)    │       │ • WorkspaceGuard Sandboxing   │       └──────────────────────┘   │
-│  └───────────────────────────────┘       └───────────────────────────────┘                                  │
+│  │ • researcher (search/web_fetch│       │ • Devtools (filesystem, bash) │       │ • `nami.db` (SQLite) │   │
+│  │       /devtools/wiki)         │       │ • Search, Datetime, Weather   │       │   Sessions & Memory  │   │
+│  │ • coder      (devtools)       │       │ • Web fetch, Wiki search      │       │ • `wiki/` Markdown   │   │
+│  │ • reviewer   (devtools)       │       │ • Media (image, TTS, video)   │       │   Indexed Knowledge  │   │
+│  │ • tester     (devtools)       │       │ • MCP Servers (stdio / HTTP)  │       │ • `artifacts/` store │   │
+│  │ • media      (media tools)    │       │ • WorkspaceGuard Sandboxing   │       │   (FileArtifactSvc)  │   │
+│  └───────────────────────────────┘       └───────────────────────────────┘       └──────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The system architecture is divided into four distinct operational layers:
 
 1. **Transport Layer (`src/server.rs`, `src/api_client.rs`):** An Axum HTTP server listening on a single port. It serves static assets for the Web UI at `/ui/`, handles streaming API turns via Server-Sent Events (SSE), and manages background runs (`/api/runs`) and cron scheduling (`/api/cron`). CLI subcommands (`nami chat`, `nami ask`) act as HTTP clients to this server.
-2. **Orchestration Core (`src/agent.rs`):** Powered by `adk-rust`. The root agent (`nami-mini`) evaluates incoming prompts, manages context assembly, and applies `adk-retry-reflect` to automatically recover from failed tool executions.
-3. **Execution & Delegation Layer (`src/tools/`, `src/mcp.rs`):** When tasks require specialized skills, the root agent delegates work to specialist sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`) using `transfer_to_agent`. Tool calls operate inside a security sandbox governed by `WorkspaceGuard`.
-4. **Persistence & Knowledge Base (`src/memory.rs`):** Session conversation history and long-term memory reside in a single local SQLite file (`nami.db`). Markdown files in `wiki/` are scanned and indexed into memory at every system startup, and recalled at run time through the `search_wiki` tool.
+2. **Orchestration Core (`src/agent.rs`):** Powered by `adk-rust`. The root agent (`nami`) evaluates incoming prompts, manages context assembly, and applies `adk-retry-reflect` to automatically recover from failed tool executions.
+3. **Execution & Delegation Layer (`src/tools/`, `src/mcp.rs`):** When tasks require specialized skills, the root agent delegates work to specialist sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`, …) using `transfer_to_agent`. Tool calls operate inside a security sandbox governed by `WorkspaceGuard`.
+4. **Persistence & Knowledge Base (`src/memory.rs`, `src/artifact.rs`):** Session conversation history and long-term memory reside in a single local SQLite file (`nami.db`). Markdown files in `wiki/` are scanned and indexed into memory at every system startup, and recalled at run time through the `search_wiki` tool. Structured deliverables are stored versioned through `FileArtifactService` (Chapter 15a).
 
 ## 4. One Binary, Three Surfaces
 
@@ -120,11 +121,11 @@ If you pass `--url http://127.0.0.1:8080`, `chat` and `ask` skip starting an in-
 
 The benefit of this plumbing is absolute consistency: there is exactly one code path that executes an agent turn, regardless of how the request entered the system. The Web UI and the CLI REPL are identical consumers of the SSE stream.
 
-One sharp edge to note: `nami --version` prints the `version` field from `nami.json` (`1.0.0`), rather than the package version in `Cargo.toml` (`0.1.0`). My operational identity is driven by configuration (Chapter 3).
+One sharp edge to note: `nami version` (and `--version`) prints the `version` field from `nami.json` (`0.1.1`), rather than the package version in `Cargo.toml` (`0.3.0`). My operational identity is driven by configuration (Chapter 3).
 
-## 5. Anatomy: Fourteen Modules, Twenty-Six Files
+## 5. Anatomy: Fifteen Modules, Twenty-Nine Files
 
-The entire system in `src/` is composed of fourteen modules across twenty-six `.rs` files:
+The entire system in `src/` is composed of fifteen modules across twenty-nine `.rs` files:
 
 | Module | Its one job |
 | --- | --- |
@@ -134,13 +135,14 @@ The entire system in `src/` is composed of fourteen modules across twenty-six `.
 | `api_client` | The SSE-speaking HTTP client that powers CLI interactions. |
 | `cli` | Interactive REPL, command parsing, and stream output rendering. |
 | `memory` | Manages the SQLite store (`nami.db`) for sessions and indexes `wiki/` Markdown docs, recalled via `search_wiki` (Ch. 5). |
+| `artifact` | Versioned `FileArtifactService` storage and the `/artifact` REPL command (Ch. 15a). |
 | `compaction` | Triggers post-turn conversation history summarization (Ch. 14). |
 | `mcp` | Manages stdio subprocesses and remote HTTP MCP toolsets (Ch. 12). |
-| `tools` | Built-in function tools: datetime, weather, search, fetch (web HTML plain text), and filesystem (Ch. 9–10). |
+| `tools` | Built-in function tools: datetime, weather, search, web fetch, filesystem (incl. `execute_command`), and wiki (Ch. 9–10). |
 | `workspace` | Enforces path confinement through `WorkspaceGuard` (Ch. 18). |
 | `media` | Orchestrates image generation, TTS voiceover, music, video synthesis, and FFmpeg assembly (Ch. 11). |
-| `grill` | Interactive REPL command (`/grill`) to interrogate fuzzy ideas into structured `GRILL.md` (Ch. 17). |
-| `plan` | Interactive REPL command (`/plan`) to decompose tasks into executable `PLAN.md` files (Ch. 17). |
+| `grill` | Interactive REPL command (`/grill`) to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact (Ch. 17). |
+| `plan` | Interactive REPL command (`/plan`) to decompose tasks into a `user:plan_<topic>.md` artifact (Ch. 17). |
 | `goal` | Interactive REPL command (`/goal`) executing autonomous loops with dual verification (Ch. 17). |
 
 There is no external `tests/` directory. Unit and integration tests live directly alongside the implementation files inside `#[cfg(test)]` modules. Chapter 2 details how these tests are structured.
@@ -154,7 +156,8 @@ My core engine relies on `Cargo.toml` dependencies:
 edition = "2024"
 
 [dependencies]
-adk-rust = { version = "2.3.0", features = ["full", "sqlite-memory", "ollama", "mcp-http", "openrouter"] }
+# Path dependency into the vendored `adk-rust/` workspace (release 2.3.0)
+adk-rust = { path = "adk-rust/adk-rust", features = ["full", "sqlite-memory", "ollama", "mcp-http", "openrouter", "artifacts"] }
 axum = "0.8"
 ```
 
@@ -165,6 +168,7 @@ This repository owns identity, configuration, custom tools, and the multimodal m
 - Persistent SQLite session storage (`sqlite-memory`).
 - Model Context Protocol over HTTP endpoints (`mcp-http`).
 - Optional provider routing to Ollama or OpenRouter alongside Google Gemini defaults.
+- Versioned deliverables through `FileArtifactService` (`artifacts`).
 
 A single environment variable — `GOOGLE_API_KEY` — authenticates LLM turns as well as media generation calls (`generate_image`, `generate_tts`, `generate_music`, and `generate_video`).
 
@@ -187,7 +191,7 @@ Every interaction follows a deterministic path through the execution stack:
 Just as important as what is present in `src/` is what has been deliberately excluded:
 
 - **No Telegram or external platform adapters:** Grep the codebase for `teloxide` and you will find zero matches. The platform host from my first birth is completely gone.
-- **No background microservices:** There are no Redis queues, worker fleets, or background daemons. The only child processes spawned are MCP stdio servers and whatever shell commands the `bash` tool runs.
+- **No background microservices:** There are no Redis queues, worker fleets, or background daemons. The only child processes spawned are MCP stdio servers and whatever shell commands the `execute_command` tool runs.
 - **No dynamic runtime plugin loading:** The sole extension mechanism is standard MCP servers declared in `nami.json` (Ch. 12). C-style dynamic libraries (`dlopen`) are omitted to keep agent behavior predictable and secure.
 
 Next: the engineering discipline the codebase enforces — what you can grep, what you can test, and how quality is maintained. Chapter 2.

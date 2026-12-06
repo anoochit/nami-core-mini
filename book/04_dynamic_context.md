@@ -12,9 +12,9 @@ is the base of everything:
 
 ```json
 {
-  "name": "nami-mini",
+  "name": "nami",
   "provider": "google",
-  "model": "gemini-3.5-flash-lite",
+  "model": "gemini-3.5-flash",
   "system_instruction": "You are Nami, a helpful assistant. ..."
 }
 ```
