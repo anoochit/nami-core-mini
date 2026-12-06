@@ -1,6 +1,6 @@
 # Chapter 10: The Digital Swiss Army Knife
 
-Eight tools, six files, no cleverness. This chapter documents what each one returns, because
+Nine tools, six files, no cleverness. This chapter documents what each one returns, because
 the shape of a tool's output is what determines whether the model can recover when the tool
 does not do what it hoped.
 
@@ -149,7 +149,7 @@ let client = reqwest::Client::builder()
     .build()?;
 ```
 
-It strips HTML tags, `<script>` blocks, `<style>` sheets, and inline CSS formatting, returning clean plain text content. If text exceeds 8,000 characters, it automatically truncates the output with a clear notice so that responses do not pollute the model's context window.
+It strips HTML tags, `<script>` blocks, `<style>` sheets, and inline CSS formatting, returning clean plain text content. It accepts an optional `max_length` parameter (default 10,000, clamped between 100 and 50,000). If text exceeds this length, it automatically truncates the output with a clear notice so that responses do not pollute the model's context window.
 
 ## 7. `search_wiki`
 

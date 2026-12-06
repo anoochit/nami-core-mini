@@ -77,11 +77,11 @@ This is the part to get right, and Chapter 9 flagged it: my filesystem tools and
 
 | Mechanism | Scope enforced | Read-only honoured |
 |-----------|----------------|--------------------|
-| `WorkspaceGuard` (→ `read_file`, `write_file`, `list_files`) | **All** of `allowed_paths` | Yes — blocks writes only |
+| `WorkspaceGuard` (→ `read_file`, `write_file`, `list_files`, `execute_command`) | **All** of `allowed_paths` | Yes — blocks writes only |
 | `Workspace::new` / `Workspace::read_only` (→ DevTools, `bash`) | **First** `allowed_paths` entry only | Partially — see below |
 
 With the shipped config (`["./", "../shared_docs"]`), that means: `../shared_docs` is
-reachable through my three filesystem tools and invisible to DevTools. Plan around which
+reachable through my hand-written filesystem tools and invisible to DevTools. Plan around which
 toolset a specialist actually has.
 
 **Important:** `read_only` restricts the DevTools *file* operations. Bash is enabled

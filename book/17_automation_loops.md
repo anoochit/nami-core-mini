@@ -16,12 +16,12 @@ In `nami chat`, this is implemented as a three-stage engineering pipeline:
 
 ```
 ┌───────────────────────────────┐
-│ /grill "<fuzzy idea>"         │ ──▶ Interrogates decisions ──▶ Saves GRILL.md
+│ /grill "<fuzzy idea>"         │ ──▶ Interrogates decisions ──▶ Saves user:grill_<topic>.md
 └───────────────────────────────┘
                 │
                 ▼
 ┌───────────────────────────────┐
-│ /plan "<task or spec>"        │ ──▶ Explores codebase & breaks steps ──▶ Saves PLAN.md
+│ /plan "<task or spec>"        │ ──▶ Explores codebase & breaks steps ──▶ Saves user:plan_<topic>.md
 └───────────────────────────────┘
                 │
                 ▼
@@ -31,7 +31,7 @@ In `nami chat`, this is implemented as a three-stage engineering pipeline:
                 │
                 ▼
 ┌───────────────────────────────┐
-│ /artifact promote <src> <wiki>│ ──▶ Elevate findings to durable wiki/ knowledge
+│ /artifact promote <name> <tgt>│ ──▶ Elevate findings to durable wiki/ knowledge
 └───────────────────────────────┘
 ```
 
@@ -76,8 +76,10 @@ Two rules make `/grill` reliable:
 2. **Every question carries a recommendation:** You don't have to write an essay. You can simply
    type `"a"` or `"agree with recommended"`.
 
-When the interview converges, typing `/grill done` triggers `build_grill_summary_prompt` and writes
-a structured **`GRILL.md`** file recording all agreed technical locks, scope boundaries, and non-goals.
+When the interview converges, typing `/grill done` triggers `build_grill_summary_prompt` and saves
+a structured **`user:grill_<slug>.md`** artifact in the versioned artifact store, recording all agreed
+technical locks, scope boundaries, and non-goals. Because it uses the `user:` scope, it remains
+available across subsequent `/new` sessions.
 
 ---
 
@@ -88,7 +90,7 @@ Once requirements are sharp, `/plan "<task>"` (`src/plan.rs`) steps in as a Seni
 ```rust
 // src/plan.rs
 pub fn build_plan_prompt(task: &str, grill_context: Option<&str>) -> String {
-    // Incorporates GRILL.md if present on disk
+    // Incorporates user:grill_<slug>.md artifact if present in store
     // Instructs the model to inspect existing source files
     // Decomposes into atomic checklist steps
 }
@@ -96,8 +98,8 @@ pub fn build_plan_prompt(task: &str, grill_context: Option<&str>) -> String {
 
 Instead of immediately generating code, `/plan`:
 
-1. Checks for an existing `GRILL.md` and incorporates your agreed constraints.
-2. Uses `read_file` and `list_dir` to map existing architecture.
+1. Checks for an existing `user:grill_<slug>.md` artifact and incorporates your agreed constraints.
+2. Uses `read_file` and `list_files` to map existing architecture.
 3. Decomposes the work into atomic, testable phases.
 4. Formats each step with an explicit `/goal` command:
 
@@ -108,7 +110,7 @@ Instead of immediately generating code, `/plan`:
      - Command: `/goal "implement lru cache in src/cache.rs" --until "cargo test cache"`
    ```
 
-5. Automatically saves the output to **`PLAN.md`** (or `--out <path>`).
+5. Automatically saves the output to a **`user:plan_<slug>.md`** artifact (or custom `--out <name>`).
 
 ---
 
@@ -232,11 +234,11 @@ restores a fresh session so you return cleanly to the `>` prompt in chat.
   > a
   [grill] All decisions resolved.
 > /grill done
-  📄 [grill] Decisions saved to: GRILL.md
+  📄 [grill] Decisions saved to artifact: user:grill_add_api_rate_limiting.md
 
-> /plan "implement rate limiting based on GRILL.md"
+> /plan "implement rate limiting based on user:grill_add_api_rate_limiting.md"
   [plan] Generating Implementation Plan...
-  📄 [plan] Implementation plan saved to: PLAN.md
+  📄 [plan] Implementation plan saved to artifact: user:plan_implement_rate_limiting_based_on_user_grill_add_api_rate_limiting_md.md
 
 > /goal "implement rate limit middleware in src/server.rs" --until "cargo test rate_limit"
   [ralph] Iteration 1/10 (Fresh Context)

@@ -23,13 +23,23 @@ One call, and everything else happens behind it.
 instruction file under `.skills/` in the directory I was started from*. Each directory
 becomes one skill, each `SKILL.md` becomes one document in a `SkillIndex`.
 
-This repository ships two:
+This repository ships seven:
 
 ```
 .skills/
 ├── code-reviewer/
 │   └── SKILL.md
-└── multimodal-pipeline/
+├── multimodal-pipeline/
+│   └── SKILL.md
+├── research-specialist/
+│   └── SKILL.md
+├── wiki-curator/
+│   └── SKILL.md
+├── book-mockup-generator/
+│   └── SKILL.md
+├── book-promo-image-post/
+│   └── SKILL.md
+└── facebook-post-image/
     └── SKILL.md
 ```
 
@@ -98,7 +108,7 @@ Root is not the only agent with skills. The sub-agent loop attaches the loader t
 .with_auto_skills()?
 ```
 
-So every agent — root and all four specialists — reads the same `.skills/` directory at
+So every agent — root and all specialist sub-agents — reads the same `.skills/` directory at
 build time and matches against the same index. Selection still happens per agent, against
 that agent's own user turn, which is what keeps this useful rather than noisy: the `media`
 specialist picks up `multimodal-pipeline` when it is handed a video job, and the `reviewer`

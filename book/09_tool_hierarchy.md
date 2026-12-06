@@ -25,10 +25,16 @@ let mut builder = LlmAgentBuilder::new(&config.name)
     .with_auto_skills()?
     .enhanced_plugin(retry_reflect_plugin.clone())
     .toolset(Arc::new(dev_toolset))
-    .toolset(create_web_fetch_toolset())
     .tool(create_datetime_tool())
     .tool(create_weather_tool())
-    .tool(create_search_tool());
+    .tool(create_search_tool())
+    .tool(create_web_fetch_tool())
+    .tool(Arc::new(LoadArtifactsTool::new()))
+    .tool(create_wiki_search_tool(Arc::clone(&memory_service)))
+    .tool(create_execute_command_tool(WorkspaceGuard::new(
+        config.workspace.allowed_paths.clone(),
+        config.workspace.read_only,
+    )?));
 
 for sub_agent in sub_agents {
     builder = builder.sub_agent(sub_agent);
@@ -99,12 +105,24 @@ defaults:
 for tool in &spec.tools {
     sub_builder = match tool {
         AgentTool::Search => sub_builder.tool(create_search_tool()),
-        AgentTool::WebFetch => sub_builder.toolset(create_web_fetch_toolset()),
+        AgentTool::WebFetch => sub_builder.tool(create_web_fetch_tool()),
         AgentTool::Devtools => sub_builder.toolset(Arc::new(build_dev_toolset(config))),
-        AgentTool::Filesystem => { /* read_file, write_file, list_files */ }
+        AgentTool::Filesystem => {
+            let fs_tools = create_filesystem_toolset(workspace_guard.clone());
+            let has_devtools = spec.tools.contains(&AgentTool::Devtools);
+            let mut b = sub_builder;
+            for t in fs_tools {
+                if has_devtools && matches!(t.name(), "read_file" | "write_file") {
+                    continue;
+                }
+                b = b.tool(t);
+            }
+            b
+        }
         AgentTool::Datetime => sub_builder.tool(create_datetime_tool()),
         AgentTool::Weather => sub_builder.tool(create_weather_tool()),
-        AgentTool::Wiki => sub_builder.tool(create_wiki_search_tool(memory_service)),
+        AgentTool::Wiki => sub_builder.tool(create_wiki_search_tool(Arc::clone(&memory_service))),
+        AgentTool::Artifacts => sub_builder.tool(Arc::new(LoadArtifactsTool::new())),
         AgentTool::Media => { /* image, tts, music, video, assemble — Chapter 11 */ }
     };
 }
@@ -116,8 +134,10 @@ restriction.
 
 One subtlety in that match: `"filesystem"` and `"devtools"` are not the same thing.
 `devtools` is the `adk-devtools` suite rooted at the first allowed path; `filesystem` is my
-own three-tool set wrapped in `WorkspaceGuard`, which honours *all* of `allowed_paths`. In
-this repository every specialist uses `"devtools"`.
+own four-tool set (`read_file`, `write_file`, `list_files`, `execute_command`) wrapped in
+`WorkspaceGuard`, which honours *all* of `allowed_paths`. If a specialist requests both,
+`filesystem` deduplicates `read_file` and `write_file` so only one implementation of each
+reaches the model. In this repository every specialist uses `"devtools"`.
 
 ## 5. How My Own Tools Are Built
 

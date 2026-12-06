@@ -59,12 +59,11 @@ if wiki_dir.exists() {
         let content = tokio::fs::read_to_string(&file_path).await?;
         let doc_name = file_path.file_name().map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default();
-        let memory_entry = MemoryEntry {
-            content: Content::new("user")
+        let memory_entry = MemoryEntry::new(
+            Content::new("user")
                 .with_text(format!("Wiki [{}]: {}", doc_name, content)),
-            author: "wiki_indexer".to_string(),
-            timestamp: chrono::Utc::now(),
-        };
+            "wiki_indexer",
+        );
         memory_service.add_entry("nami_app", "global_wiki", memory_entry).await?;
     }
 }

@@ -38,24 +38,37 @@ Omit the whole `agents` key and nothing breaks — root works alone with no tran
 
 ## 2. The Tool Vocabulary
 
-`tools` accepts exactly six values, lowercased:
+`tools` accepts nine values, lowercased:
 
 ```rust
 // src/config.rs
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AgentTool {
-    Search,     // "search"     — google_search via Serper
-    Devtools,   // "devtools"   — workspace read/write/edit/glob/grep + bash
-    Filesystem, // "filesystem" — read_file, write_file, list_files (WorkspaceGuard)
-    Datetime,   // "datetime"   — get_datetime
-    Weather,    // "weather"    — get_weather_forecast
-    Media,      // "media"      — image/TTS/music/video/assemble (Chapter 11)
+    /// Google Search tool via Serper (`google_search`)
+    Search,
+    /// Web fetch tool (`web_fetch`)
+    #[serde(rename = "web_fetch", alias = "webfetch", alias = "fetch")]
+    WebFetch,
+    /// Workspace DevTools — file read/write + bash
+    Devtools,
+    /// Filesystem tool (`read_file`, `write_file`, `list_files`, `execute_command`)
+    Filesystem,
+    /// Date/time tool (`get_datetime`)
+    Datetime,
+    /// Weather tool (`get_weather_forecast`)
+    Weather,
+    /// Local wiki search over long-term memory (`search_wiki`)
+    Wiki,
+    /// Artifact retrieval tool (`load_artifacts`) via adk-artifact
+    Artifacts,
+    /// Media tools via Gemini API (`generate_image`/`generate_tts`/`generate_music`/`generate_video`/`assemble_audio_video`)
+    Media,
 }
 ```
 
-`media` is the one value with a second gate: it also requires `"media": { "enabled": true }`
-in `nami.json`. Request it while media is disabled and the agent starts with no tools plus a
-warning naming it.
+`media` has an additional gate: it requires `"media": { "enabled": true }` in `nami.json`.
+Request it while media is disabled and the agent starts with no tools plus a warning naming it.
 
 Anything else is a parse error at startup, not a silent omission — which is the right
 failure mode, since a typo would otherwise produce a specialist mysteriously missing a tool.
@@ -109,8 +122,8 @@ pub fn enabled_agents(&self) -> impl Iterator<Item = &SubAgentConfig> {
 }
 ```
 
-This is the feature I would call most underused. Set `"disabled": true` on three of your four
-specialists and you have a cheaper, faster assistant for the afternoon — no rebuild, no
+This is the feature I would call most underused. Set `"disabled": true` on specialists you
+aren't actively using and you have a cheaper, faster assistant for the afternoon — no rebuild, no
 commented-out blocks, and the config still documents what the full team looks like.
 
 ## 5. Why the Guidance Cannot Go Stale

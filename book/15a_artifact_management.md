@@ -8,7 +8,7 @@ it is an injection attack on the context window. By turn twenty, early instructi
 diluted, compaction fires early, and the coordinator is drowning in specialist prose instead
 of getting answers.
 
-The artifact system is the fix: **write the report to disk via `adk-artifact`, return only the path**.
+The artifact system is the fix: **write the report through `adk-artifact`, return only the artifact reference**.
 
 ---
 
@@ -19,88 +19,96 @@ Nami separates outputs by permanence and type:
 | Location | Type | Permanence | Purpose |
 |----------|------|-----------|---------|
 | Conversation reply | Plain text, brief | Ephemeral (session) | Coordinator-facing summary |
-| `artifacts/` | Markdown, structured text & versioned artifacts | Transient (git-ignored) | Full specialist deliverables backed by `FileArtifactService` |
-| `wiki/` | Markdown, curated | Durable (versioned) | Long-term knowledge base |
+| Artifact store (`storage.artifacts_dir`) | Structured text, reports, binary media | Versioned deliverables | Specialist deliverables backed by `FileArtifactService` |
+| `wiki/` | Markdown, curated | Durable (git-tracked) | Long-term knowledge base |
 
-The root agent never sees the full research dump. It sees one paragraph and a path.
-That path is the artifact.
+The root agent never sees the full research dump or 20-page audit. It sees one paragraph and
+an artifact name. That name is the key into the versioned store.
 
 ---
 
-## 2. The Artifact Directory & `adk-artifact` Storage
+## 2. How `FileArtifactService` Stores Output
 
-By convention, all sub-agent deliverables land in `artifacts/` at the workspace root:
+Artifacts do not sit as loose files in the workspace. They are managed through `adk-artifact`'s
+`FileArtifactService`, stored in the directory designated by `storage.artifacts_dir` (default: `artifacts`):
 
 ```text
 artifacts/
-├── grill_rate_limiting.md           ← /grill specification
-├── plan_rate_limiting.md            ← /plan implementation tasks
-├── research_gemini_rate_limits.md   ← researcher output
-├── review_server_rs.md              ← reviewer audit
-├── test_cache_module.md             ← tester run log
-├── diagram_auth_flow.mmd            ← diagram_illustration output
-└── nami/user/sess-1/notes/v1.json   ← FileArtifactService versioned store
+└── <app_name>/
+    └── <user_id>/
+        ├── <session_id>/
+        │   ├── research_gemini_limits.md/
+        │   │   └── v1.json
+        │   ├── review_server_rs.md/
+        │   │   ├── v1.json
+        │   │   └── v2.json
+        │   └── run-a3f19c2d-video-1.mp4/
+        │       └── v1.json
+        └── user/
+            ├── grill_rate_limiting.md/
+            │   └── v1.json
+            └── plan_rate_limiting.md/
+                └── v1.json
 ```
 
-`artifacts/` is git-ignored — it is a scratchpad, not a record. When a finding is
-worth keeping permanently, it is promoted to `wiki/` (see Section 4).
+Each version is an immutable, atomic JSON record containing the artifact's `Part` (text or
+blob). The service guarantees:
 
-Behind the scenes, Nami integrates `adk-artifact`'s `FileArtifactService`. It provides:
-1. **Crash-Safe Atomic Writes:** Writes to temporary files and links atomically.
-2. **Immutable Versioning:** Each update receives an incremental version number (`v1`, `v2`, ...).
-3. **HTTP Server Integration:** Axum exposes `/api/sessions/{app}/{user}/{session}/artifacts` automatically.
-4. **Agent Retrieval:** The `load_artifacts` tool enables agents to inject stored artifact content back into prompt turns without raw file I/O.
-
-The naming convention is enforced only by agent instruction, not by code:
-
-- `researcher` → `artifacts/research_<topic>.md`
-- `reviewer` → `artifacts/review_<target>.md`
-- `tester` → `artifacts/test_<target>.md`
-
-Consistent naming makes `/artifact list` readable at a glance.
+1. **Crash-Safe Atomic Writes:** Data is written to a temporary file, flushed with `sync_all`,
+   and linked into place. A crash mid-turn leaves existing versions uncorrupted.
+2. **Immutable Versioning:** Every update to an artifact name creates a new sequential version
+   (`v1.json`, `v2.json`, ...). You never accidentally overwrite history.
+3. **Session vs. User Scopes:**
+   - Normal sub-agent deliverables (like research notes or media outputs) are session-scoped:
+     they live under `<session_id>/` and are isolated to the conversation.
+   - Cross-session deliverables start with `user:` (e.g., `user:grill_<slug>.md` from `/grill`
+     and `user:plan_<slug>.md` from `/plan`). They live under `user/` and remain visible even
+     after `/new`.
+4. **Agent Injection:** The `load_artifacts` tool (`LoadArtifactsTool`) allows agents to inject
+   stored artifact content back into prompt turns without raw filesystem access.
 
 ---
 
 ## 3. The `/artifact` Command (`src/artifact.rs`)
 
+The REPL provides the `/artifact` command family to inspect and manage artifacts directly:
+
 ```rust
 // src/artifact.rs
 pub enum ArtifactCommand {
     Help,
-    List { dir: PathBuf },
-    View { path: PathBuf },
-    Clean { dir: PathBuf },
-    Promote { src: PathBuf, target: PathBuf },
+    List,
+    View { name: String, version: Option<i64> },
+    Versions { name: String },
+    Clean { name: String },
+    Promote { src: String, target: PathBuf },
 }
 ```
 
-Four subcommands, each with a single responsibility:
+Five subcommands cover the complete lifecycle:
 
-| Subcommand | Effect |
-|-----------|--------|
-| `/artifact list [dir]` | Recursively list all files in `artifacts/` with byte sizes |
-| `/artifact view <path>` | Print the full content of an artifact to the terminal |
-| `/artifact clean [dir]` | Remove all files in the artifact directory |
-| `/artifact promote <src> <wiki_dst>` | Copy an artifact into `wiki/` as durable knowledge |
+| Subcommand | Aliases | Effect |
+|------------|---------|--------|
+| `/artifact list` | `/artifact ls` | List all artifacts visible in the current session (including `user:`-scoped ones) |
+| `/artifact view <name> [version]` | `cat`, `show`, `read` | Display artifact text (latest by default, or pinned to version $N$) |
+| `/artifact versions <name>` | — | List all stored versions and timestamps for an artifact |
+| `/artifact clean <name>` | `clear` | Delete every version of an artifact from the store |
+| `/artifact promote <name> <wiki_target>` | — | Elevate an artifact into `wiki/` as durable Markdown knowledge |
 
-The implementation is pure filesystem I/O — no network, no agent turns, no token cost:
+Tokenization and argument validation happen client-side before any request is sent:
 
 ```rust
 // src/artifact.rs
-pub fn list_artifacts(dir: &Path) -> anyhow::Result<Vec<(PathBuf, u64)>> {
-    // Recursively list all files in artifacts/ with byte sizes
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current_dir) = stack.pop() {
-        for entry in fs::read_dir(&current_dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() { stack.push(path); }
-            else if path.is_file() {
-                entries.push((path, entry.metadata()?.len()));
-            }
-        }
-    }
+pub fn tokenize_artifact_args(input: &str) -> anyhow::Result<ArtifactCommand> {
     ...
+    match parts[0] {
+        "list" | "ls" => Ok(ArtifactCommand::List),
+        "view" | "cat" | "show" | "read" => Ok(ArtifactCommand::View { ... }),
+        "versions" => Ok(ArtifactCommand::Versions { ... }),
+        "clean" | "clear" => Ok(ArtifactCommand::Clean { ... }),
+        "promote" => Ok(ArtifactCommand::Promote { ... }),
+        other => anyhow::bail!("Unknown artifact subcommand `{other}`..."),
+    }
 }
 ```
 
@@ -108,28 +116,30 @@ pub fn list_artifacts(dir: &Path) -> anyhow::Result<Vec<(PathBuf, u64)>> {
 
 ## 4. The Promotion Pipeline
 
-An artifact that contains a durable finding — a fixed bug recipe, an architectural
-decision, a proven workflow — can be elevated into the `wiki/` knowledge base:
+An artifact that contains a durable finding — a benchmark report, an architectural decision,
+a verified bug diagnosis — should not die with the session or sit forgotten in the artifact store.
+It can be promoted into the `wiki/` knowledge base:
 
-```bash
-> /artifact promote artifacts/research_gemini_rate_limits.md wiki/api/rate_limits.md
-Successfully promoted artifact `artifacts/research_gemini_rate_limits.md` -> `wiki/api/rate_limits.md`.
+```text
+> /artifact promote user:grill_add_rate_limiting.md wiki/architecture/rate_limiting.md
+Successfully promoted artifact `user:grill_add_rate_limiting.md` -> `wiki/architecture/rate_limiting.md`.
 ```
 
 What happens next:
-1. The file is copied to its `wiki/` destination (parent directories are created automatically).
-2. On the next Nami startup, the wiki indexer re-indexes the new file into SQLite.
-3. All future agents can recall it via `search_wiki` — no prompt engineering required.
 
-This closes the loop between transient task work and durable organizational memory:
+1. `promote_artifact` loads the latest version of the artifact from `FileArtifactService`.
+2. It creates any missing parent directories and writes the text into the target `wiki/` file.
+3. On the next Nami startup, `NamiMemory::init` scans `wiki/` and indexes the new document into
+   SQLite long-term memory.
+4. From then on, any agent or human can recall it via `search_wiki`.
 
 ```text
 sub-agent runs task
        │
        ▼
-writes report to artifacts/
+saves artifact to FileArtifactService
        │
-       ▼ /artifact promote
+       ▼ /artifact promote <name> <wiki_path>
        │
        ▼
 wiki/  ← indexed on next startup ← recalled by search_wiki
@@ -137,75 +147,67 @@ wiki/  ← indexed on next startup ← recalled by search_wiki
 
 ---
 
-## 5. What Stays Out of `artifacts/`
+## 5. Media Assets in the Artifact Store
 
-**Binary media assets** (PNG, MP3, MP4, `manifest.json`) live in `media/run-<id>/`
-because they are binary files that the artifact viewer cannot meaningfully render. The
-media pipeline has its own run-directory structure and manifest format (Chapter 11).
+Binary assets produced by the media subsystem (Chapter 11) — scene images (`.jpg`), narration
+speech (`.wav`/`.mp3`), music clips (`.mp3`), video renders (`.mp4`), and run traces
+(`run-<id>-manifest.json`) — are also stored as artifacts through `ToolContext::artifacts()`.
 
-In earlier designs, `PLAN.md` and `GRILL.md` lived at the root. In Nami's current architecture,
-all architectural interview results (`artifacts/grill_<topic>.md`) and task breakdown plans
-(`artifacts/plan_<topic>.md`) are stored directly inside `artifacts/`. They can be reviewed,
-viewed with `/artifact view`, and promoted to `wiki/` once completed.
+This keeps media generation completely consistent with the text artifact system:
 
-If you want an artifact summary of a media run, promote the manifest:
-
-```bash
-/artifact promote media/run-20261122-230501-a1b2c3d4/manifest.json artifacts/media_promo_video.md
-```
+- Bytes are saved as `Part::Blob` or `Part::Text` in the versioned store.
+- The model receives only the artifact name and metadata (dimensions, duration, byte count).
+- Manifests record the exact prompt, model, parameters, and outputs so individual assets can
+  be inspected or selectively regenerated.
 
 ---
 
 ## 6. Testing
 
-Three colocated tests cover the full CRUD and `adk-artifact` integration surface:
+Five colocated tests in `src/artifact.rs` verify parsing, atomic storage, versioning, cross-session
+scoping, and wiki promotion:
 
 ```rust
 // src/artifact.rs
 #[test]
 fn test_tokenize_artifact_args() {
-    // Tokenize /artifact <subcommand> into ArtifactCommand enum
-    // Tests: list, ls, view, cat, clean, clear, promote, --help
-    assert_eq!(tokenize_artifact_args("list").unwrap(), ArtifactCommand::List { ... });
-    assert_eq!(tokenize_artifact_args("promote src wiki").unwrap(), ArtifactCommand::Promote { ... });
+    // Tests: list, ls, view, cat, versions, clean, clear, promote, help
 }
 
 #[tokio::test]
-async fn test_adk_artifact_service_integration() -> anyhow::Result<()> {
-    // Test FileArtifactService: save version 1 & 2 -> list -> load latest / load v1
-    let service = create_file_artifact_service(&base_dir)?;
-    let v1 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v1").await?;
-    let v2 = save_artifact_to_service(service.as_ref(), "nami", "user", "s1", "notes.md", "v2").await?;
-    assert_eq!(v1, 1);
-    assert_eq!(v2, 2);
-    Ok(())
+async fn test_service_round_trip() -> anyhow::Result<()> {
+    // Save v1, v2 -> list -> load latest -> load pinned v1 -> verify versions
+}
+
+#[tokio::test]
+async fn test_user_scoped_artifact_cross_session() -> anyhow::Result<()> {
+    // Verify user: prefix artifacts remain visible across new session IDs
+}
+
+#[tokio::test]
+async fn test_promote_artifact_to_wiki() -> anyhow::Result<()> {
+    // Save artifact -> promote to wiki path -> verify file content on disk
 }
 
 #[test]
-fn test_artifact_crud_operations() -> anyhow::Result<()> {
-    // Create temporary files -> list -> view -> promote -> clean -> verify 0 files left
-    ...
-    assert_eq!(list.len(), 2);
-    assert_eq!(content, "# Test 1\nHello world");
-    assert_eq!(fs::read_to_string(&wiki_dest)?, "# Test 1\nHello world");
-    assert_eq!(list_artifacts(&art_dir)?.len(), 0);
-    Ok(())
+fn test_slugify_topic_and_default_names() {
+    // Tests slugify_topic(), default_grill_name(), and default_plan_name()
 }
 ```
 
-Both use `std::env::temp_dir()` — no external crate dependency, no `tempfile`.
+All test cases use `std::env::temp_dir()` to create isolated sandboxes that clean up cleanly.
 
 ---
 
 ## 7. The Design Principle
 
-The artifact system is not a feature. It is a constraint.
+The artifact system is not an optional accessory. It is an architectural boundary.
 
-It enforces that specialist agents never become conversation agents. A reviewer's job is to
-write a thorough report. It is not to narrate that report to the coordinator turn by turn.
-The constraint — write to disk, return a path — is what keeps orchestration readable, keeps
-context windows clean, and keeps specialist output reusable.
+It ensures that specialist sub-agents remain focused executors rather than chatty conversationalists.
+A reviewer's job is to compile a thorough audit; a researcher's job is to extract comprehensive facts.
+Writing deliverables to the artifact store and returning concise summaries keeps turn contexts lean,
+token bills predictable, and valuable deliverables reproducible.
 
-What you read is a summary. What was written is in `artifacts/`.
+What you see in chat is the summary. What was created is in the artifact store.
 
 Next: reshaping the team without touching Rust.

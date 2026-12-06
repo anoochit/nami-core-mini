@@ -55,7 +55,7 @@ cannot be enabled for one mode and forgotten in another, because there is no sec
 | `overlap_size` | Events carried from the previous window into the next summary, for continuity |
 | `context_window` | Documented intent only — see section 5 |
 
-Defaults if you omit the block: enabled, interval 4, overlap 2.
+Defaults if you omit the block: enabled, interval 4, overlap 0 (the shipped `nami.json` sets 2).
 
 ## 3. The Summariser
 

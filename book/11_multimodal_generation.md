@@ -7,24 +7,25 @@ short clip, and finally a finished MP4 with all of it mixed together.
 There is one rule that governs every line of this feature, and everything else follows from
 it:
 
-**Media travels by path, never by bytes.**
+**Media travels by artifact reference, never by bytes.**
 
-A generated asset is written to disk inside the tool, and the tool returns a path plus
-metadata. Base64 never enters the model's context. A single 1080p frame is hundreds of
-kilobytes of base64; a five-scene pipeline would blow the context window on the first batch.
-Worse, it would never leave — the bytes would sit in the conversation for every subsequent
-turn. So the tools are built so that this is not a rule you have to remember. It is the only
-thing they can do.
+A generated asset is written through the `adk-artifact` service inside the tool, and the tool
+returns artifact metadata only: `{ "artifact": "run-...", "version": 1, "mime_type": "...", "bytes": ... }`.
+Base64 never enters the model's context. A single 1080p frame is hundreds of kilobytes of
+base64; a five-scene pipeline would blow the context window on the first batch. Worse, it
+would never leave — the bytes would sit in the conversation for every subsequent turn. So the
+tools are built so that this is not a rule you have to remember. It is the only thing they
+can do.
 
 ## 1. The Five Tools
 
-| Tool | Output | Notes |
-|------|--------|-------|
-| `generate_image` | `image-N.jpg` | Aspect-ratio whitelist of 10 values |
-| `generate_tts` | `speech-N.wav` | `.mp3` on request, via local ffmpeg |
-| `generate_music` | `music-1.mp3` | Fixed ~30 s clip, Lyria |
-| `generate_video` | `video-N.mp4` | 4–8 s, minutes to render, long-running |
-| `assemble_audio_video` | `assembled-1.mp4` | Local ffmpeg; narration + music onto video |
+| Tool | Output Artifact | Notes |
+|------|-----------------|-------|
+| `generate_image` | `run-<id>-image-N.jpg` | Aspect-ratio whitelist of 10 values |
+| `generate_tts` | `run-<id>-tts-N.wav` | `.mp3` on request, via transient ffmpeg scratch |
+| `generate_music` | `run-<id>-music-1.mp3` | Fixed ~30 s clip, Lyria |
+| `generate_video` | `run-<id>-video-N.mp4` | 4–8 s, minutes to render, long-running |
+| `assemble_audio_video` | `run-<id>-assembled-1.mp4` | Local ffmpeg; narration + music onto video |
 
 They are created only when media is switched on:
 
@@ -123,19 +124,20 @@ Two consequences you will feel:
 - **The tool is long-running.** `.with_long_running(true)` marks it so, and Chapter 15's
   timeout adjustment exists because of it.
 
-## 4. Run Directories and `manifest.json`
+## 4. Artifact Storage and `run-<id>-manifest.json`
 
-Every tool call gets its own directory:
+Media files do not litter the workspace root. Every output is written into the artifact store
+(`FileArtifactService`) under `storage.artifacts_dir` via `ToolContext::artifacts()`:
 
+```text
+artifacts/nami/user/<session_id>/run-a3f19c2d-image-1.jpg/v1.json
+artifacts/nami/user/<session_id>/run-a3f19c2d-tts-1.wav/v1.json
+artifacts/nami/user/<session_id>/run-a3f19c2d-manifest.json/v1.json
 ```
-media/run-20261023-091405-a3f19c2d/
-├── image-1.jpg
-├── speech-1.wav
-└── manifest.json
-```
 
-The name is `run-<yyyymmdd-hhmmss>-<8 hex>`, and collisions error rather than overwrite.
-Inside sits a `manifest.json` recording what was asked for and what came back:
+A short 8-character hex run ID (`new_run_id()`) prefixes every output artifact:
+`run-<id>-<kind>-<index>.<ext>`. Inside sits a `run-<id>-manifest.json` recording what was
+asked for and what came back:
 
 ```rust
 // src/media/manifest.rs
@@ -154,8 +156,8 @@ pub struct Manifest {
 
 The manifest is written on **failure too** — `finish_err` then `save`. That is the point of
 it. When a scene comes out wrong you get the exact prompt, the exact model, and the error
-message, and you regenerate that one scene without touching the other four. Selective
-regeneration is the whole reason this is not just a folder of files.
+message in the stored manifest, and you regenerate that one scene without touching the other
+four. Selective regeneration is the whole reason this is not just a folder of files.
 
 `OutputEntry.mime_type` is always the MIME the API actually returned — the code refuses to
 guess it, and maps it to a file extension only after the fact.
@@ -166,12 +168,12 @@ Media calls are slow and independent, so all five tools are marked concurrency-s
 
 ```rust
 // src/tools/media.rs
-// Each media tool call writes its own file — safe for parallel execution
+// Each media tool call writes its own artifact — safe for parallel execution
 .with_concurrency_safe(true)
 ```
 
-That claim is true precisely *because* every call writes to its own run directory. Nothing
-shares a filename, so there is nothing to race on.
+That claim is true precisely *because* every call uses an isolated run ID. Nothing shares an
+artifact name, so there is nothing to race on.
 
 The sub-agent that carries media tools also switches dispatch strategy and raises its
 timeout:
@@ -209,7 +211,7 @@ generate_video({"prompt":"A calm ocean wave at golden hour"})
 … video requested — the server is rendering now (this can take minutes)...
 … still rendering — 30s elapsed
 ✓ generate_video
-  media/run-20261023-091405-a3f19c2d/video-1.mp4 (1.2 MB · 8.0s)
+  run-a3f19c2d-video-1.mp4 (1.2 MB · 8.0s)
 ```
 
 Cancellation is checked on every poll and is not local-only — it best-effort cancels the
@@ -235,14 +237,15 @@ for exactly that case.
 
 Beyond it: `require_api_key` rejects the `your_gemini_api_key_here` placeholder, so a fresh
 clone fails with a message instead of a confusing 401. `WorkspaceGuard` validates
-`reference_image_path` before reading it and every input path to `assemble_audio_video`.
+`reference_image_path` before reading it and any local file passed into `assemble_audio_video`.
 Error bodies are truncated to 300 characters, on a char boundary, so a Thai or emoji error
 message cannot panic the truncator.
 
 ## 8. Assembly
 
 `assemble_audio_video` is the only tool that runs something local rather than calling an
-API. It shells out to ffmpeg, and its policy is stated in one line of argument building:
+API. It shells out to ffmpeg, executing in a transient scratch directory under
+`media.output_dir/.scratch/<run_id>/` that is removed when finished:
 
 ```rust
 // src/media/assemble.rs
@@ -270,17 +273,17 @@ a clear error rather than a confusing one from a failed spawn.
 "media": { "enabled": true }
 ```
 
-That is all the shipped config needs — every other field has a default:
+The shipped config enables media — every other field has a default:
 
 | Field | Default |
 |-------|---------|
-| `enabled` | `false` — media is **opt-in** |
+| `enabled` | `false` — schema default, but `true` in shipped `nami.json` |
 | `image_model` | `gemini-3.1-flash-image` |
 | `tts_model` | `gemini-3.8-flash-tts` |
 | `tts_voice` | `Kore` |
 | `video_model` | `gemini-omni-1.1-flash` |
 | `music_model` | `lyria-3-clip-preview` |
-| `output_dir` | `./media` |
+| `output_dir` | `./media` (used for transient scratch during ffmpeg operations) |
 | `poll_interval_secs` | `5` |
 | `timeout_secs` | `600` |
 
@@ -297,11 +300,11 @@ it should never be one forgotten config key away from running.
 
 Tools give capability; `.skills/multimodal-pipeline/SKILL.md` gives the procedure — five
 steps: decompose the script into 3–6 scenes, batch-generate every asset in one response, add
-motion with `reference_image_path`, assemble with ffmpeg, report paths.
+motion with `reference_image_path`, assemble with ffmpeg, report artifact names.
 
 Two rules from it are worth quoting because they encode everything above:
 
-> Never put media base64/bytes into the conversation context — reference files by path only.
+> Never put media base64/bytes into the conversation context — reference artifacts by name only.
 
 > If a tool returns an error, fix the prompt and re-run only the failed scene.
 
@@ -321,4 +324,4 @@ That second one is why the manifest exists.
 - **One voice per `generate_tts` call.** Multi-speaker narration means calling it per scene
   with different `voice_id` values and concatenating, which the pipeline has to do manually.
 
-Next: how I decide to hand work to someone else.
+Next: how I connect to tools outside my own binary — Model Context Protocol.

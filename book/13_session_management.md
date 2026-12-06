@@ -102,7 +102,7 @@ Every answer arrives as Server-Sent Events. The frames carry `data:` lines only 
 `event:` field — plus `:` comment frames as keep-alives:
 
 ```
-data: {"author":"nami-mini","invocation_id":"...", ...}
+data: {"author":"nami","invocation_id":"...", ...}
 
 : keep-alive
 ```

@@ -14,13 +14,15 @@ From `nami.json`:
 
 | Name | Description | Tools |
 |------|-------------|-------|
-| `researcher` | Deep web research and filesystem specialist | `search`, `devtools` |
+| `researcher` | Deep web research and filesystem specialist | `search`, `web_fetch`, `devtools`, `wiki` |
 | `coder` | Coding and workspace specialist | `devtools` |
 | `reviewer` | Code review and security auditing specialist | `devtools` |
 | `tester` | Testing and quality assurance specialist | `devtools` |
+| `media` | Multimedia generation specialist | `media` |
 
-Four specialists, each with a `tools` allowlist (Chapter 9) and its own `instruction`. Root
-keeps everything.
+Five core specialists, each with a `tools` allowlist (Chapter 9) and its own `instruction`
+(the shipped `nami.json` also defines eight book-production agents used to compile this
+volume). Root keeps everything.
 
 ## 2. Registration
 
@@ -106,14 +108,14 @@ you   > review the changes in src/tools/filesystem.rs
 
 root  → transfer_to_agent("reviewer")
 reviewer → read_file(...)          # devtools
-reviewer → write_file("artifacts/review_filesystem_rs.md")  # artifact
-reviewer → returns: "Review complete. 2 issues found. Full report at artifacts/review_filesystem_rs.md."
+reviewer → saves artifact "review_filesystem_rs.md"  # adk-artifact
+reviewer → returns: "Review complete. 2 issues found. Full report in artifact `review_filesystem_rs.md`."
 root  → summarises verdict for you
 ```
 
 One transfer, one specialist, one summary back. What you see is root's answer; the full
-audit checklist is in `artifacts/review_filesystem_rs.md` — readable with `/artifact view`
-and promotable to `wiki/` when it contains a durable finding.
+audit checklist is stored in the artifact `review_filesystem_rs.md` — readable with
+`/artifact view review_filesystem_rs.md` and promotable to `wiki/` when it contains a durable finding.
 
 The artifact convention prevents specialist output from flooding the coordinator's context.
 See Chapter 15a for the full artifact system design.
