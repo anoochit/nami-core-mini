@@ -19,7 +19,7 @@ pub mod video;
 
 use crate::config::MediaConfig;
 use anyhow::{Context, bail};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 /// Base URL for Gemini API (AI Studio / v1beta) shared across all media tools
@@ -110,15 +110,31 @@ pub fn output_base(cfg: &MediaConfig) -> PathBuf {
     PathBuf::from(&cfg.output_dir)
 }
 
-/// Create a new run directory `base/run-<yyyymmdd-hhmmss>-<8hex>` to hold
-/// generated media files + `manifest.json` for a single tool invocation
-pub fn create_run_dir(base: &Path) -> anyhow::Result<PathBuf> {
-    let ts = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-    let uuid_full = uuid::Uuid::new_v4().simple().to_string();
-    let dir = base.join(format!("run-{ts}-{}", &uuid_full[..8]));
+/// Creates a transient scratch directory `output_dir/.scratch/<run_id>` for one
+/// tool invocation that must shell out to ffmpeg (TTS mp3 conversion, assemble).
+///
+/// The caller removes it when the run finishes (`remove_scratch` in
+/// `tools/media.rs`). Persistent media output lives in `adk-artifact`, never here.
+pub fn create_scratch_dir(cfg: &MediaConfig, run_id: &str) -> anyhow::Result<PathBuf> {
+    let dir = output_base(cfg)
+        .join(".scratch")
+        .join(scratch_segment(run_id));
     std::fs::create_dir_all(&dir)
-        .with_context(|| format!("cannot create media run dir {}", dir.display()))?;
+        .with_context(|| format!("cannot create media scratch dir {}", dir.display()))?;
     Ok(dir)
+}
+
+/// Sanitizes a run id into a single safe path segment (no separators or dots).
+fn scratch_segment(run_id: &str) -> String {
+    let safe: String = run_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    if safe.is_empty() || safe.chars().all(|c| c == '_') {
+        "run".to_string()
+    } else {
+        safe
+    }
 }
 
 #[cfg(test)]
@@ -137,24 +153,36 @@ mod tests {
         );
     }
 
-    /// Creating run dir twice yields two distinct directories starting with `run-` under base
+    /// Scratch dir is created under `output_dir/.scratch/<run_id>` and is distinct per run id
     #[test]
-    fn test_create_run_dir_unique_and_under_base() {
-        let base = std::env::temp_dir().join(format!("nami-media-test-{}", uuid::Uuid::new_v4()));
-        let d1 = create_run_dir(&base).unwrap();
-        let d2 = create_run_dir(&base).unwrap();
+    fn test_create_scratch_dir_under_output_dir() {
+        let cfg = MediaConfig {
+            output_dir: std::env::temp_dir().join(format!("nami-media-test-{}", uuid::Uuid::new_v4())),
+            ..Default::default()
+        };
+        let d1 = create_scratch_dir(&cfg, "ab12cd34").unwrap();
+        let d2 = create_scratch_dir(&cfg, "ef56gh78").unwrap();
 
-        assert!(d1.is_dir(), "run dir must exist on disk");
-        assert_ne!(d1, d2, "run dirs must be unique");
-        assert!(d1.starts_with(&base) && d2.starts_with(&base));
-        let name = d1.file_name().unwrap().to_string_lossy().into_owned();
-        assert!(
-            // "run-" (4) + "yyyymmdd-hhmmss" (15) + "-" (1) + 8 hex = 28
-            name.starts_with("run-") && name.len() == 4 + 15 + 1 + 8,
-            "unexpected run dir name: {name}"
+        assert!(d1.is_dir(), "scratch dir must exist on disk");
+        assert_ne!(d1, d2, "scratch dirs must be unique per run");
+        assert!(d1.starts_with(output_base(&cfg).join(".scratch")));
+        assert_eq!(
+            d1.file_name().unwrap().to_string_lossy(),
+            "ab12cd34",
+            "run id becomes the directory name"
         );
 
-        let _ = std::fs::remove_dir_all(&base);
+        let _ = std::fs::remove_dir_all(output_base(&cfg));
+    }
+
+    /// Hostile run ids never escape the `.scratch` directory
+    #[test]
+    fn test_scratch_segment_sanitizes() {
+        assert_eq!(scratch_segment("ab12cd34"), "ab12cd34");
+        assert!(!scratch_segment("../evil").contains('/'));
+        assert!(!scratch_segment("..\\evil").contains('\\'));
+        assert_eq!(scratch_segment(".."), "run", "all-underscore collapses to run");
+        assert_eq!(scratch_segment(""), "run");
     }
 
     /// `output_base` follows `media.output_dir` from config directly

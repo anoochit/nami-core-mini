@@ -218,7 +218,10 @@ pub async fn list_versions(
         .versions(req)
         .await
         .map_err(|e| anyhow::anyhow!("Failed to list versions of `{file_name}`: {e}"))?;
-    Ok(resp.versions)
+    let mut versions = resp.versions;
+    // The file backend returns raw directory order; the contract is ascending.
+    versions.sort_unstable();
+    Ok(versions)
 }
 
 /// Deletes every version of an artifact (no-op when nothing is stored).
