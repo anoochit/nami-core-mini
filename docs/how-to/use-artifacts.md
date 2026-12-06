@@ -1,0 +1,111 @@
+# How-to: Use Artifacts
+
+Artifacts are versioned deliverables stored through ADK's `FileArtifactService` — sub-agent reports,
+grilling specifications, implementation plans, and every generated media asset. Metadata travels
+through the conversation; bytes stay in the store.
+
+## Where they live
+
+```json
+"storage": { "artifacts_dir": "artifacts" }
+```
+
+On disk:
+
+```text
+artifacts/<app_name>/<user_id>/<session_id>/<encoded-name>/v1.json
+artifacts/<app_name>/<user_id>/user/<encoded-name>/v1.json      ← user:-prefixed names
+```
+
+Each version is one JSON file containing the artifact's `Part`. Writes are atomic (temp file → hard
+link), so a crash mid-save leaves earlier versions intact.
+
+## Session scope vs user scope
+
+| Name shape | Scope | Lifetime |
+| ---------- | ----- | -------- |
+| `research_rate_limiting.md` | Current session | Cleared from listings when you run `/new` |
+| `user:plan_add_rate_limiting.md` | Shared user scope | Visible across sessions |
+
+`/grill` and `/plan` default to `user:`-prefixed names precisely so their output survives `/new`.
+
+## Inspecting artifacts in the REPL
+
+```text
+/artifact list                        # names in the current scope
+/artifact view <name> [version]       # preview content (latest version when omitted)
+/artifact versions <name>             # every stored version, ascending
+/artifact clean <name>                # delete every version
+/artifact promote <name> <wiki_dst>   # copy the latest version into wiki/
+```
+
+`view` prints between `--- Artifact: <name> (v<n>) ---` and `--- End of Artifact ---`. Unknown
+subcommands answer with `Unknown artifact subcommand '<x>'. Type '/artifact --help' ...`.
+
+If the store failed to initialize at boot, every subcommand answers
+`Artifact store is not configured — cannot run '/artifact'.`
+
+## Reading artifacts from the model
+
+The `load_artifacts` tool (always on the root agent; opt-in for sub-agents via `"artifacts"`):
+
+| Parameter | Type | Required |
+| --------- | ---- | -------- |
+| `artifact_names` | string array | yes |
+
+Returns text as `{"type": "text", "text"}` and binary as
+`{"type": "inline_data", "mime_type", "data_base64", "size_bytes"}`; unknown names return
+`{"error": "Artifact not found"}` per entry.
+
+```text
+> Load user:plan_add_rate_limiting.md and summarize step 3
+```
+
+## Reading artifacts over HTTP
+
+```bash
+# List
+curl "http://127.0.0.1:8080/api/sessions/nami/user/<session_id>/artifacts"
+
+# Fetch one
+curl "http://127.0.0.1:8080/api/sessions/nami/user/<session_id>/artifacts/<artifact_name>"
+```
+
+## Writing artifacts from a specialist
+
+The stock sub-agent instructions encode the pattern:
+
+```text
+researcher → artifacts/research_<topic>.md   returns summary + path
+reviewer   → artifacts/review_<target>.md    returns verdict + path
+tester     → artifacts/test_<target>.md      returns status + path
+media      → run-<id>-<kind>-<n>.<ext>       returns names + metadata
+```
+
+A specialist writes with `write_file` when the target is a workspace path, or through the artifact
+service when the target is an artifact name — the grilling and planning commands use
+`save_text()` from `src/artifact.rs`.
+
+## Promote to the wiki
+
+Promotion moves durable findings into the knowledge base, where they are indexed on the next boot:
+
+```text
+/artifact promote user:grill_add_rate_limiting.md wiki/rust-basics/rate_limiting.md
+```
+
+The copy is written directly (not atomic, not workspace-guarded) — it is an operator action typed at
+the REPL. Restart Nami to make it searchable.
+
+## Versioning behaviour
+
+- First save → `v1.json`; each subsequent save → `latest + 1`.
+- An explicit version pin fails with `version_exists` if that number is taken.
+- Concurrent saves retry up to 1024 times before failing with `artifact.save_contended`.
+- `clean` deletes the whole version directory — there is no per-version delete.
+
+## Related reading
+
+- [artifacts.md](../explanation/artifacts.md) — why the design is layered this way.
+- [generate-media.md](generate-media.md) — media outputs as artifacts.
+- [http-api.md](../reference/http-api.md) — the artifact endpoints.

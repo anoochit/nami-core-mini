@@ -64,7 +64,7 @@ Nami loads `.env` at startup through `dotenvy`. Never commit `.env` — it is gi
 All runtime identity and capabilities live in `nami.json` at the project root. The defaults in this
 repository already give you:
 
-- A root agent named `nami-mini` with a plain-text response policy.
+- A root agent named `nami` with a plain-text response policy.
 - Six enabled specialists (`researcher`, `coder`, `reviewer`, `tester`, `media`, plus a
   `project_overview` coordinator) reachable through `transfer_to_agent`.
 - A workspace sandbox rooted at `./` and `../shared_docs`.

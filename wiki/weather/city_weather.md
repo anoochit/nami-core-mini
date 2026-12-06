@@ -1,6 +1,6 @@
 # Weather Reports for Selected Cities
 
-This document contains current weather snapshot reports for Bangkok, Seoul, New York, and Daejeon.
+This document contains current weather snapshot reports for Bangkok, Seoul, New York, Daejeon, and Chicago.
 
 ## Current Weather Data
 
@@ -8,3 +8,4 @@ This document contains current weather snapshot reports for Bangkok, Seoul, New 
 - **Seoul**: Cloudy, +11°C, Wind 13 km/h West
 - **New York**: Cloudy, +5°C, Wind 11 km/h South-West
 - **Daejeon**: Light Rain / Showers, +13°C, Wind 21 km/h West
+- **Chicago**: Light rain / showers, +9°C, Wind 6 km/h East

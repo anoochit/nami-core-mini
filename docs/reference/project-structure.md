@@ -48,8 +48,8 @@ nami-core-mini/
 | `compaction.rs` | 1 | Maps `compaction` config onto the ADK `EventsCompactionConfig`. |
 | `mcp.rs` | 1 | `McpServerManager` for stdio subprocesses and direct streamable-HTTP MCP connections. |
 | `artifact.rs` | 1 | `FileArtifactService` creation and the `/artifact` list/view/promote/clean helpers. |
-| `grill.rs` | 1 | `/grill` requirements interview → `artifacts/grill_<topic>.md`. |
-| `plan.rs` | 1 | `/plan` task decomposition → `artifacts/plan_<topic>.md`. |
+| `grill.rs` | 1 | `/grill` requirements interview → artifact `user:grill_<slug>.md`. |
+| `plan.rs` | 1 | `/plan` task decomposition → artifact `user:plan_<slug>.md`. |
 | `goal.rs` | 1 | `/goal` autonomous development loop with shell or natural-language verification. |
 | `tools/` | 8 | Built-in toolsets: `filesystem`, `search` (`google_search`), `fetch` (`web_fetch`), `wiki` (`search_wiki`), `weather`, `datetime`, `media`, plus `mod.rs` registration. |
 | `media/` | 7 | Multimodal pipeline: `image`, `tts`, `music`, `video`, `assemble` (ffmpeg), `manifest`, `mod`. |

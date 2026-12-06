@@ -1,82 +1,125 @@
 # Nami Mini
 
 [![Release](https://github.com/anoochit/nami-core-mini/actions/workflows/release.yml/badge.svg)](https://github.com/anoochit/nami-core-mini/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-0.1.1-blue)](https://github.com/anoochit/nami-core-mini/releases)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/anoochit/nami-core-mini/releases)
 [![Rust](https://img.shields.io/badge/rust-1.95%2B%20Edition%202024-orange?logo=rust)](https://www.rust-lang.org)
-[![ADK Rust](https://img.shields.io/badge/built%20on-adk--rust%203.0.0-green)](https://github.com/zavora-ai/adk-rust)
+[![ADK Rust](https://img.shields.io/badge/built%20on-adk--rust%202.3.0-green)](https://github.com/zavora-ai/adk-rust)
 
-Nami Mini is an advanced AI assistant and autonomous agent framework built in Rust, powered by the **Agent Development Kit (`adk-rust`)** and Google's Gemini models. It combines a robust single-binary architecture with hierarchical multi-agent delegation, Model Context Protocol (MCP) support, SQLite-backed persistent memory and sessions, context compaction, workspace security sandboxing, and multimodal media generation (image, text-to-speech, background music, and video synthesis).
+Nami Mini is an AI assistant and autonomous agent framework built in Rust on Google's **Agent
+Development Kit (`adk-rust`)** and **Axum**. One binary, one SQLite database, one HTTP port — with
+hierarchical multi-agent delegation, MCP support, persistent memory, context compaction, workspace
+sandboxing, and a multimodal media pipeline.
+
+---
+
+## Documentation
+
+Documentation is organised with the [Diátaxis framework](https://diataxis.fr/) under [`docs/`](docs/README.md):
+
+| Section | Start here |
+| ------- | ---------- |
+| **Tutorial** | [Getting started](docs/tutorials/getting-started.md) |
+| **How-to** | [Add a sub-agent](docs/how-to/add-sub-agents.md) · [Connect MCP](docs/how-to/connect-mcp-servers.md) · [Generate media](docs/how-to/generate-media.md) · [all guides](docs/README.md#how-to-guides) |
+| **Reference** | [CLI](docs/reference/cli.md) · [Configuration](docs/reference/configuration.md) · [HTTP API](docs/reference/http-api.md) · [Tools](docs/reference/tools.md) |
+| **Explanation** | [Architecture](docs/explanation/architecture.md) · [Agents & delegation](docs/explanation/agents-and-delegation.md) · [Security model](docs/explanation/security-model.md) |
+
+Long-form material lives in [`book/`](book/index.md) (20 conceptual chapters), and the project's own
+knowledge base lives in [`wiki/`](wiki/index.md) — indexed into SQLite at startup and searchable by
+the model through `search_wiki`.
 
 ---
 
 ## Key Features
 
-1. **Modular Agent Architecture (`src/agent.rs`, `src/config.rs`)**
-   - Hierarchical multi-agent setup: A primary root agent (`nami-mini`) with specialized sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`).
-   - Automatic skill injection (`adk-skill`) and tool delegation via `transfer_to_agent`.
-   - Retry & Reflection plugin (`adk-retry-reflect`) allowing agents to self-correct upon tool execution failures.
-   - **Artifact-First Deliverables:** Heavy specialist sub-agents (`researcher`, `reviewer`, `tester`) write structured Markdown reports to `artifacts/` and return only concise plain-text summaries back to the coordinator, preventing context window bloat.
+1. **Hierarchical multi-agent architecture (`src/agent.rs`, `src/config.rs`)**
+   - A root agent (`nami`) with **13 sub-agents declared in `nami.json`** — five core specialists
+     (`researcher`, `coder`, `reviewer`, `tester`, `media`) plus an eight-role book-production team —
+     all reached through `transfer_to_agent`, with generated delegation guidance appended to the root
+     instruction.
+   - Per-sub-agent model overrides, tool allowlists, and a `disabled` switch; no code changes needed
+     to extend the roster.
+   - **Retry & reflection plugin** (`adk-retry-reflect`): 3 retries per invocation with exponential
+     backoff (100 ms → 10 s), shared across delegation boundaries.
+   - **Artifact-first deliverables:** heavy specialists write structured Markdown reports into the
+     artifact store and return only a concise plain-text summary plus the artifact path, keeping the
+     context window lean.
+   - Automatic skill injection (`adk-skill`) from `.skills/` for the root and every sub-agent.
 
-2. **Rich Tooling & Ecosystem Integration (`src/tools/`)**
-   - **Devtools & Filesystem:** Sandboxed file reading/writing, directory traversal, and command execution governed by `WorkspaceGuard`. All allowed roots are resolved to absolute canonical paths at startup (missing directories are created automatically), ensuring reliable scope enforcement. Shell commands run strictly inside validated workspace roots and are protected with a 10-minute timeout that kills orphaned processes automatically.
-   - **Web Search & Data:** Google search integration (`google_search`), Web HTML plain-text extractor (`web_fetch`), date/time utilities, and weather forecasting.
-   - **Local Knowledge Retrieval:** `search_wiki` queries the `wiki/` Markdown knowledge base indexed into SQLite long-term memory — no API key and no network required.
-   - **Model Context Protocol (MCP):** Full support for both Stdio subprocess servers and remote streamable HTTP MCP endpoints (`src/mcp.rs`).
+2. **Rich tooling (`src/tools/`)**
+   - **Workspace DevTools:** sandboxed `read_file`, `glob`, `grep`, `write_file`, `edit_file`,
+     `apply_patch`, and `bash`, plus `execute_command` — all governed by `WorkspaceGuard`, rooted at
+     canonicalized `allowed_paths`, with a 600-second command timeout and kill-on-drop.
+   - **Web:** `google_search` (Serper) and `web_fetch` (HTML → plain text, 15 s timeout, bounded
+     output).
+   - **Local knowledge:** `search_wiki` queries the `wiki/` Markdown knowledge base indexed into
+     SQLite — no API key, no network.
+   - **Utilities:** `get_datetime`, `get_weather_forecast`, `load_artifacts`.
+   - **MCP:** stdio subprocess servers and remote streamable-HTTP endpoints (`src/mcp.rs`), with
+     auto-restart supervision and `{server_id}__{tool}` name collision handling.
 
-3. **Persistent Memory & Background Server (`src/memory.rs`, `src/server.rs`)**
-   - SQLite-backed state storage (`adk-session`, `adk-memory`) for multi-turn conversations and long-term agent recall.
-   - Long-term memory is driven by `wiki/`: Markdown documents are re-indexed at every startup and recalled at runtime through the `search_wiki` tool. Indexing runs fully async (blocking filesystem traversal and reads are offloaded to the Tokio blocking pool) to keep the runtime responsive under heavy load.
-   - High-performance HTTP server (`serve`) built with Axum (`src/server.rs`) exposing SSE streams, Web UI (`/ui/`), durable background runs (`/api/runs`), and scheduled cron jobs (`/api/cron`).
-   - CLI modes (`chat`, `ask`) supporting configurable output visibility (`show_tool_call`, `show_tool_result`, `show_thinking`) and clean answer-only ask responses.
+3. **Persistent memory and a background server (`src/memory.rs`, `src/server.rs`)**
+   - SQLite-backed sessions and long-term memory (`adk-session`, `adk-memory`) in a single
+     `nami.db`.
+   - The `wiki/` tree is wiped-and-reindexed at every boot (async: blocking traversal offloaded to
+     the Tokio blocking pool), then recalled at runtime through `search_wiki`.
+   - Axum HTTP server (`serve`) with SSE streaming, Web UI at `/ui/`, durable background runs
+     (`/api/runs`), cron scheduling (`/api/cron`), and a machine-readable
+     `/api/surface/openapi.json`.
+   - CLI modes `chat` and `ask` with configurable stream visibility
+     (`show_thinking`, `show_tool_call`, `show_tool_result`, `show_answer`).
 
-4. **Advanced Context Compaction (`src/compaction.rs`)**
-   - Post-run conversation history compaction to maintain efficient context windows over long interaction sessions.
+4. **Context compaction (`src/compaction.rs`)**
+   - Post-run, interval-based history summarisation (default: every 4 invocations, with configurable
+     overlap) so long conversations stay affordable; a `[Context Summary]` system event replaces the
+     compacted window.
 
-5. **Artifact Management with `adk-artifact` (`src/artifact.rs`)**
-   - Structured output storage backed by Google ADK's `adk-artifact` engine (`FileArtifactService`): supports versioned, crash-safe artifact persistence across agent turns.
-   - **REST & Runner Integration:** Exposed over `/api/sessions/{app_name}/{user_id}/{session_id}/artifacts` and injected into the execution runner for tools via `ToolContext::artifacts()`.
-   - **Load Artifacts Tool:** Built-in `load_artifacts` tool available for coordinator and sub-agents to recall saved artifacts into working context.
-   - **`/artifact` REPL command** provides interactive listing, preview, cleanup, and wiki promotion of generated artifacts.
-   - Promotion pipeline: artifacts can be elevated into the durable `wiki/` knowledge base via `/artifact promote`, making findings searchable on the next startup.
-   - `artifacts/` is git-ignored by default and complementary to but separate from the `media/` binary asset pipeline.
+5. **Versioned artifact management (`src/artifact.rs`)**
+   - `FileArtifactService` (`adk-artifact`): immutable `v1.json`, `v2.json`, … version files,
+     atomic hard-link publishes, crash-safe saves.
+   - REST access at `/api/sessions/{app}/{user}/{session}/artifacts`, agent access through
+     `load_artifacts`, and interactive management through `/artifact`.
+   - Promotion pipeline: `/artifact promote` graduates a deliverable into `wiki/`, where it is
+     indexed on the next startup.
 
-6. **Multimodal Media Pipeline (`src/media/`, `src/tools/media.rs`)**
-   - Generates rich multimedia content from stories or topics using specialized Gemini models:
-     - **Images** (`generate_image`)
-     - **Voiceover Audio / TTS** (`generate_tts`)
-     - **Background Music** (`generate_music` via Lyria)
-     - **Video Clips** (`generate_video` via Gemini Interactions API)
-     - **Audio/Video Assembly** (`assemble_audio_video`)
+6. **Multimodal media pipeline (`src/media/`, `src/tools/media.rs`)**
+   - Five tools — `generate_image`, `generate_tts`, `generate_music`, `generate_video`,
+     `assemble_audio_video` — writing outputs straight to the artifact store and returning metadata
+     only (never base64), each call annotated with a `run-<id>-manifest.json`.
+   - Parallel tool execution for media sub-agents, a raised 660 s tool timeout for video renders,
+     ffmpeg-backed assembly with video-as-master-clock semantics, and opt-in gating via
+     `media.enabled`.
 
 ---
 
 ## Project Structure
 
 ```text
-├── Cargo.toml                # Rust dependencies and workspace configuration
-├── nami.json                 # Agent configuration, sub-agents, tools, MCP servers, and CLI toggles
-├── .skills/                  # Automatic skill definitions (code-reviewer, multimodal-pipeline)
-├── src/
-│   ├── main.rs               # CLI entrypoint and subcommand dispatcher
-│   ├── agent.rs              # Agent builder, model setup, and plugin configuration
-│   ├── api_client.rs         # SSE-speaking HTTP client for CLI surfaces
-│   ├── cli.rs                # Interactive REPL, prompt parsing, stream rendering, and REPL commands (/skills, /stats)
-│   ├── config.rs             # Configuration structs and validation logic
-│   ├── server.rs             # Axum HTTP server, static UI routes, background runs, and cron jobs
-│   ├── memory.rs             # SQLite memory adapter and wiki Markdown knowledge indexer
-│   ├── workspace.rs          # Security guard for file operations and sandboxing
-│   ├── compaction.rs         # Context window compaction logic
-│   ├── mcp.rs                # Stdio subprocess and remote HTTP MCP server managers
-│   ├── grill.rs              # Interactive /grill REPL command for idea refining
-│   ├── plan.rs               # Interactive /plan REPL command for task decomposition
-│   ├── goal.rs               # Interactive /goal REPL command for autonomous loops
-│   ├── artifact.rs           # Artifact management: list, view, promote, clean sub-agent outputs
-│   ├── media/                # Multimedia generation, assembly, and manifests
-│   └── tools/                # Built-in toolsets (filesystem, search, fetch, weather, datetime, wiki)
-├── artifacts/                # Transient sub-agent deliverables (git-ignored): research reports, audit checklists, test matrices
-├── media/                    # Generated binary media assets (git-ignored): images, audio, video, manifests
-├── book/                     # Comprehensive conceptual guide & architecture chapters
-└── wiki/                     # Durable Markdown knowledge base indexed into SQLite long-term memory
+├── Cargo.toml                # Package `nami`, edition 2024; path dependencies into adk-rust/
+├── nami.json                 # Identity, sub-agents, toolsets, MCP servers, CLI toggles
+├── .env.example              # GOOGLE_API_KEY, SERPER_API_KEY, PORT, RUST_LOG, ...
+├── AGENTS.md                 # Contributor workflow, quality gates, coding conventions
+├── .github/workflows/        # Multi-arch release builds (Linux, macOS, Windows) on v* tags
+├── .skills/                  # Auto-injected skills (code-reviewer, multimodal-pipeline, ...)
+├── wiki/                     # Durable Markdown knowledge base indexed into SQLite on boot
+├── book/                     # 20-chapter conceptual guide and architecture documentation
+├── artifacts/                # Transient deliverables (git-ignored)
+├── media/                    # Generated binary assets (git-ignored)
+├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored path dependencies)
+└── src/                      # 15 modules across 29 .rs files
+    ├── main.rs               # Entrypoint and CLI subcommand dispatcher
+    ├── agent.rs              # Root + sub-agent construction, plugins, MCP wiring
+    ├── config.rs             # nami.json schema, defaults, aliases, validation
+    ├── server.rs             # Axum app, background runs, cron, server lifecycle
+    ├── api_client.rs         # SSE-speaking HTTP client for chat/ask
+    ├── cli.rs                # REPL, prompt parsing, stream rendering, slash commands
+    ├── memory.rs             # SQLite services and the wiki Markdown indexer
+    ├── workspace.rs          # WorkspaceGuard path confinement
+    ├── compaction.rs         # Interval-based history compaction config
+    ├── mcp.rs                # stdio and remote MCP managers
+    ├── artifact.rs           # FileArtifactService helpers for /artifact
+    ├── grill.rs / plan.rs / goal.rs   # /grill, /plan, /goal workflows
+    ├── tools/                # filesystem, search, fetch, wiki, weather, datetime, media
+    └── media/                # image, tts, music, video, assemble, manifest
 ```
 
 ---
@@ -85,77 +128,99 @@ Nami Mini is an advanced AI assistant and autonomous agent framework built in Ru
 
 ### Prerequisites
 
-- **Rust 2024 edition** (nightly/stable toolchain matching Cargo.toml)
-- **Google Gemini API Key** (configured in `.env` or environment variables)
+- **Rust 1.95+** (edition 2024)
+- **Google Gemini API key** (default `google` provider)
+- **FFmpeg on `PATH`** — only for media assembly and MP3 conversion
 
-### Configuration
+Optional: a [Serper.dev](https://serper.dev) key for `google_search`, and `npx` for the example
+stdio MCP server.
 
-Edit `nami.json` to configure model names, system instructions, enabled tools, MCP servers, CLI display toggles (`show_tool_call`, `show_tool_result`, `show_thinking`), and media generation options.
+### Build and configure
 
-### Running Nami Mini
+```bash
+git clone https://github.com/anoochit/nami-core-mini.git
+cd nami-core-mini
+cargo build
 
-- **Start interactive chat:**
+cp .env.example .env        # then set GOOGLE_API_KEY
+```
 
-  ```bash
-  cargo run -- chat
-  ```
+Edit `nami.json` for model names, system instructions, sub-agents, toolsets, MCP servers, CLI
+display toggles, workspace paths, and media options — see the
+[configuration reference](docs/reference/configuration.md).
 
-- **Ask a single question:**
+### Run
 
-  ```bash
-  cargo run -- ask "Explain how Nami Mini works"
-  ```
+```bash
+cargo run -- chat                        # interactive REPL (default command)
+cargo run -- ask "Explain how Nami works" # one question, streamed answer, exit
+cargo run -- serve --port 8080           # HTTP API + Web UI on http://127.0.0.1:8080/ui/
+```
 
-- **Start the HTTP server:**
+Clients can attach to a running server instead of starting one:
 
-  ```bash
-  cargo run -- serve --port 8080
-  ```
+```bash
+cargo run -- chat --url http://127.0.0.1:8080
+```
 
-### In-Chat Commands (REPL)
-
-Interactive sessions in `nami chat` support built-in slash commands:
+### REPL commands
 
 | Command | Effect |
-| --------- | -------- |
-| `/new` | Start a new conversation session (resets `/stats` counters) |
-| `/session` | Show current server URL, app name, and session ID |
-| `/stats` | Show token usage for the current session (prompt, output, thinking, total) |
-| `/skills` | List auto-loaded skills (the same skill index the agents load from `.skills/`) |
-| `/help` | List all commands, including custom shortcuts |
-| `/grill` | Interview to clarify requirements and write `artifacts/grill_<topic>.md` |
-| `/plan` | Generate a structured implementation plan (`artifacts/plan_<topic>.md`) |
-| `/goal` | Run autonomous Ralph Wiggum development loop |
-| `/artifact` | Manage sub-agent artifacts (list, view, promote to wiki, clean) |
-| `exit` / `quit` | Leave the REPL |
+| ------- | ------ |
+| `/new` | Start a fresh session (resets `/stats` and any `/grill` interview) |
+| `/session` | Show server URL, app name, session ID, provider, model |
+| `/stats` | Session token usage: turns, prompt, output, thinking, total |
+| `/skills` | List skills auto-loaded from `.skills/` |
+| `/grill` | Interview to clarify requirements → artifact `user:grill_<topic>.md` |
+| `/plan` | Structured implementation plan → artifact `user:plan_<topic>.md` |
+| `/goal` | Autonomous loop verified by shell command or natural-language criteria |
+| `/artifact` | `list` · `view <name> [version]` · `versions <name>` · `promote <src> <wiki_dst>` · `clean <name>` |
+| `/help` | All commands, including custom shortcuts |
+| `exit` / `quit` | Leave the REPL (shuts the background server down) |
 
-Custom prompt shortcuts (e.g. `/review`, `/summarize`, `/wiki`) are declared in `nami.json` under `"commands"`, with optional `{args}` substitution, and expand into model prompts before the skill matcher and tools run.
+Custom shortcuts (e.g. `/review`, `/wiki`, `/check`) are declared in `nami.json` under `commands`,
+with optional `{args}` substitution or context appending. Ctrl-C cancels the current turn without
+leaving the REPL. Full details: [REPL reference](docs/reference/repl.md).
 
 ---
 
 ## Artifact System
 
-Nami uses a layered output storage strategy backed by `adk-artifact` to keep the conversation context lean and deliverables organized:
+Nami stores output in three layers:
 
-| Directory | Type | Lifecycle | Managed By |
-| ----------- | ------ | ----------- | ------------ |
-| `artifacts/` | Textual/Markdown & versioned deliverables (`grill_*.md`, `plan_*.md`, sub-agent reports) | Transient, git-ignored | `adk-artifact`, `/grill`, `/plan`, `/artifact` |
-| `media/` | Binary assets (PNG, MP3, MP4) | Transient, git-ignored | `media` sub-agent |
-| `wiki/` | Durable knowledge base | Persistent, versioned | `search_wiki` / wiki tools |
+| Directory | Type | Lifecycle | Managed by |
+| --------- | ---- | --------- | ---------- |
+| `artifacts/` | Versioned deliverables — reports, plans, grilling specs, media outputs | Transient, git-ignored | `adk-artifact`, `/grill`, `/plan`, `/artifact`, media tools |
+| `media/` | Transient ffmpeg scratch directories (`.scratch/<run_id>`) | Removed after each run | Media pipeline |
+| `wiki/` | Durable Markdown knowledge base | Persistent, versioned in git | Agent writes, `/artifact promote`, `search_wiki` |
 
-**Native ADK & REST Capabilities:**
+- **Crash-safe versioning:** every save writes `v{n}.json` through a temp file and an atomic link
+  swap; concurrent saves retry up to 1024 times.
+- **Session vs user scope:** `report.md` belongs to the current session; `user:report.md` survives
+  `/new`.
+- **Sub-agent convention:** `researcher` → `artifacts/research_<topic>.md`,
+  `reviewer` → `artifacts/review_<target>.md`, `tester` → `artifacts/test_<target>.md`; media tools
+  → `run-<id>-<kind>-<n>.<ext>`.
 
-- **Crash-Safe Versioning:** Artifacts written through `FileArtifactService` create immutable version files (`v1.json`, `v2.json`, ...) with atomic link swaps.
-- **REST Endpoints:** Query session artifacts via `GET /api/sessions/{app}/{user}/{session}/artifacts` or retrieve content with `GET /api/sessions/{app}/{user}/{session}/artifacts/{name}`.
-- **Agent Tool (`load_artifacts`):** Agents can load stored artifacts programmatically during reasoning turns.
+See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
+[explanation: artifacts](docs/explanation/artifacts.md).
 
-**`/artifact` subcommands:**
+---
+
+## Quality Gates
 
 ```bash
-/artifact list [dir]               # List artifacts (default: artifacts/)
-/artifact view <path>              # Preview artifact file contents (auto-unpacks adk-artifact json)
-/artifact promote <src> <wiki_dst> # Copy artifact into wiki/ knowledge base
-/artifact clean [dir]              # Remove all artifact files in directory
+cargo check      # fast compile check
+cargo clippy     # must pass with zero warnings
+cargo test       # 153 colocated tests across the crate
 ```
 
-**Sub-agent artifact convention:** `researcher` writes to `artifacts/research_<topic>.md`, `reviewer` to `artifacts/review_<target>.md`, and `tester` to `artifacts/test_<target>.md`. Each returns only a concise plain-text summary and the file path to the coordinator.
+Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,
+`anyhow` errors with actionable context, and colocated `#[cfg(test)]` modules. See
+[`AGENTS.md`](AGENTS.md) for the full contributor guide.
+
+## Releases
+
+Tagging `v*` triggers [release.yml](.github/workflows/release.yml), which builds
+`x86_64`/`aarch64` Linux, `x86_64` Windows, and `x86_64`/`aarch64` macOS archives bundling the
+binary with `nami.json`, `.env.example`, `.skills/`, and `wiki/`.
