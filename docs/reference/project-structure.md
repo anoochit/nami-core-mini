@@ -2,7 +2,7 @@
 
 ```text
 nami-core-mini/
-├── Cargo.toml                # Package `nami` v0.2.0, edition 2024; path deps into adk-rust/
+├── Cargo.toml                # Package `nami` v0.3.0, edition 2024; path deps into adk-rust/
 ├── Cargo.lock
 ├── nami.json                 # Runtime configuration (identity, agents, tools, MCP, CLI toggles)
 ├── .env / .env.example       # Credentials and deployment env vars (only the template is tracked)

@@ -1,7 +1,7 @@
 # Nami Mini
 
 [![Release](https://github.com/anoochit/nami-core-mini/actions/workflows/release.yml/badge.svg)](https://github.com/anoochit/nami-core-mini/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/anoochit/nami-core-mini/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/anoochit/nami-core-mini/releases)
 [![Rust](https://img.shields.io/badge/rust-1.95%2B%20Edition%202024-orange?logo=rust)](https://www.rust-lang.org)
 [![ADK Rust](https://img.shields.io/badge/built%20on-adk--rust%202.3.0-green)](https://github.com/zavora-ai/adk-rust)
 

@@ -165,7 +165,8 @@ server.
 | ------ | ---- | ------- |
 | GET | `/` | Redirect to `/ui/` |
 | GET | `/ui` | Redirect to `/ui/` |
-| GET | `/ui/` | Web UI home |
+| GET | `/ui/` | Web UI home (embedded `index.html`) |
+| GET | `/ui/{path}` | Embedded UI static assets |
 
 ## Conventions
 
