@@ -65,8 +65,8 @@ All runtime identity and capabilities live in `nami.json` at the project root. T
 repository already give you:
 
 - A root agent named `nami` with a plain-text response policy.
-- Six enabled specialists (`researcher`, `coder`, `reviewer`, `tester`, `media`, plus a
-  `project_overview` coordinator) reachable through `transfer_to_agent`.
+- 13 enabled specialists (five core specialists `researcher`, `coder`, `reviewer`, `tester`,
+  `media`, plus the eight-role book-production team) reachable through `transfer_to_agent`.
 - A workspace sandbox rooted at `./` and `../shared_docs`.
 - The local wiki knowledge base indexed from `wiki/` into `nami.db`.
 

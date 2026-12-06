@@ -34,7 +34,7 @@ Each key becomes a command: `review` → `/review`.
 ```
 
 ```text
-/fix please focus on src/tools first
+/check please focus on src/tools first
 → "Run cargo check, ...\n\nContext: please focus on src/tools first"
 ```
 

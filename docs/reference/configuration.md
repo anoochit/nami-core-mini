@@ -17,7 +17,7 @@ Every required key in one file. This is the smallest `nami.json` that starts:
 ```json
 {
   "name": "nami",
-  "version": "0.1.1",
+  "version": "0.3.0",
   "provider": "google",
   "model": "gemini-3.5-flash",
   "system_instruction": "You are Nami, a helpful assistant.",
@@ -144,7 +144,7 @@ by configuration.
 | --- | ------- | ---------------- | ------- |
 | `user_id` | `user` | — | Single-user identity attached to every session and request context. |
 | `show_thinking` | `true` | `thinking` | Print the `🤔 thinking:` section. |
-| `show_tool_call` | `true` | `tool_call`, `tool_calls`, `show_tool_calls` | Print `🔧 call: name(args)`. |
+| `show_tool_call` | `true` | `tool_call`, `tool_calls`, `show_tool_calls` | Print `🔧 name(args)`. |
 | `show_tool_result` | `true` | `tool_result`, `tool_results`, `show_tool_results` | Print `✅ name` / `❌ name`. |
 | `show_answer` | `true` | `answer`, `answer_label`, `show_answer_label` | Print the `💬 answer:` header. |
 | `display` | absent | — | Nested object that overrides all four flat keys when present. |

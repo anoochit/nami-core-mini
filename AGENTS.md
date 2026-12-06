@@ -18,20 +18,20 @@ This document serves as the authoritative operational guide for AI agents (and h
 
 ## 2. Repository Structure & Module Map
 
-The core implementation consists of **14 modules across 27 `.rs` files** under `src/`:
+The core implementation consists of **15 modules across 29 `.rs` files** under `src/`:
 
 ```text
 nami-core-mini/
 ├── Cargo.toml                # Dependencies (adk-rust 2.3.0, axum 0.8, tokio, etc.)
 ├── nami.json                 # Primary configuration (system instructions, sub-agents, MCP, shortcuts, CLI toggles)
 ├── .env.example              # Template environment variables (GOOGLE_API_KEY, PORT, RUST_LOG)
-├── .skills/                  # Auto-injected skills (code-reviewer, multimodal-pipeline)
+├── .skills/                  # Auto-injected skills (code-reviewer, multimodal-pipeline, ...)
 ├── wiki/                     # Plain-text Markdown knowledge base indexed into SQLite on boot
 ├── book/                     # 20-chapter conceptual guide and architecture documentation
 ├── .github/workflows/        # GitHub Actions (release.yml multi-arch build automation)
 └── src/
     ├── main.rs               # Entrypoint & CLI subcommand dispatcher (serve, chat, ask)
-    ├── agent.rs              # Agent builder, root + 5 specialists, adk-retry-reflect integration
+    ├── agent.rs              # Agent builder, root + 13 specialists, adk-retry-reflect integration
     ├── api_client.rs         # SSE-speaking HTTP client powering CLI surfaces
     ├── cli.rs                # Interactive REPL, prompt parsing, custom shortcuts, SSE rendering
     ├── config.rs             # NamiConfig deserialization, defaults, and validation
@@ -40,11 +40,12 @@ nami-core-mini/
     ├── workspace.rs          # WorkspaceGuard path confinement and read-only sandboxing
     ├── compaction.rs         # Conversation history compaction trigger configuration
     ├── mcp.rs                # Stdio subprocess and remote HTTP MCP toolset managers
+    ├── artifact.rs           # FileArtifactService helpers and /artifact command handlers
     ├── grill.rs              # Interactive /grill REPL command for architectural idea refining
     ├── plan.rs               # Interactive /plan REPL command for task decomposition into PLAN.md
     ├── goal.rs               # Interactive /goal REPL command for autonomous Ralph Wiggum loops
     ├── media/                # Multimodal generation tools (image, TTS, music, video, FFmpeg)
-    └── tools/                # Built-in toolsets (filesystem, google_search, web_fetch, weather, datetime)
+    └── tools/                # Built-in toolsets (filesystem, google_search, web_fetch, weather, datetime, wiki, media)
 ```
 
 ---
@@ -60,7 +61,7 @@ cargo check
 # 2. Lint check (must pass with 0 warnings)
 cargo clippy
 
-# 3. Test suite execution (128+ tests)
+# 3. Test suite execution (153 tests: 148 passed, 5 ignored)
 cargo test
 
 # 4. Running Nami locally
@@ -101,7 +102,7 @@ All runtime identity and agent capabilities are declared in `nami.json`:
      - `🤔 thinking:` for model reasoning phase.
      - `💬 answer:` for model text response.
      - `🛠️ tool:` for tool execution sections.
-     - `🔧 call: {name}({args})` for tool function calls.
+     - `🔧 {name}({args})` for tool function calls.
      - `✅ {name}` / `❌ {name}` for tool result status.
      - `💭 thought` printed on a new line before execution metrics.
 
@@ -111,8 +112,11 @@ All runtime identity and agent capabilities are declared in `nami.json`:
 
 Interactive REPL commands in `nami chat`:
 - `/new` — Start a fresh conversation session.
-- `/session` — Display current server URL, app name, and session ID.
-- `/grill` — Start/compile an architectural requirements interview into `GRILL.md`.
-- `/plan` — Generate a structured implementation plan in `PLAN.md`.
+- `/session` — Display current server URL, app name, session ID, provider, and model.
+- `/stats` — Display session token metrics (prompt, output, thinking, total).
+- `/skills` — List auto-loaded skills from `.skills/`.
+- `/grill` — Start/compile an architectural requirements interview into `user:grill_<topic>.md`.
+- `/plan` — Generate a structured implementation plan in `user:plan_<topic>.md`.
 - `/goal` — Run autonomous goal loop with deterministic shell or natural language verification.
-- Custom shortcuts defined in `nami.json` under `"commands"` (e.g., `/review`, `/summarize`).
+- `/artifact` — Manage versioned deliverables (`list`/`ls`, `view`/`cat`, `versions`, `clean`/`clear`, `promote`).
+- Custom shortcuts defined in `nami.json` under `"commands"` (e.g., `/review`, `/summarize`, `/wiki`, `/check`, etc.).

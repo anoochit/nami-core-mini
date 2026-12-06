@@ -32,10 +32,10 @@ link), so a crash mid-save leaves earlier versions intact.
 ## Inspecting artifacts in the REPL
 
 ```text
-/artifact list                        # names in the current scope
-/artifact view <name> [version]       # preview content (latest version when omitted)
+/artifact list                        # names in the current scope (alias: ls)
+/artifact view <name> [version]       # preview content (aliases: cat, show, read)
 /artifact versions <name>             # every stored version, ascending
-/artifact clean <name>                # delete every version
+/artifact clean <name>                # delete every version (alias: clear)
 /artifact promote <name> <wiki_dst>   # copy the latest version into wiki/
 ```
 

@@ -174,11 +174,11 @@ cargo run -- chat --url http://127.0.0.1:8080
 | `/grill` | Interview to clarify requirements → artifact `user:grill_<topic>.md` |
 | `/plan` | Structured implementation plan → artifact `user:plan_<topic>.md` |
 | `/goal` | Autonomous loop verified by shell command or natural-language criteria |
-| `/artifact` | `list` · `view <name> [version]` · `versions <name>` · `promote <src> <wiki_dst>` · `clean <name>` |
+| `/artifact` | `list` (`ls`) · `view <name> [version]` (`cat`, `show`, `read`) · `versions <name>` · `promote <src> <wiki_dst>` · `clean <name>` (`clear`) |
 | `/help` | All commands, including custom shortcuts |
 | `exit` / `quit` | Leave the REPL (shuts the background server down) |
 
-Custom shortcuts (e.g. `/review`, `/wiki`, `/check`) are declared in `nami.json` under `commands`,
+Custom shortcuts (e.g. `/review`, `/wiki`, `/check`, `/explain`, `/fix`, `/media`, `/sh`) are declared in `nami.json` under `commands`,
 with optional `{args}` substitution or context appending. Ctrl-C cancels the current turn without
 leaving the REPL. Full details: [REPL reference](docs/reference/repl.md).
 

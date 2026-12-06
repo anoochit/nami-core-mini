@@ -21,7 +21,7 @@ nami-core-mini/
 │   └── facebook-post-image/
 ├── wiki/                     # Durable Markdown knowledge base, indexed into SQLite on boot
 │   ├── index.md              # Category registry
-│   ├── hardware/  rust-basics/  stories/
+│   ├── hardware/  rust-basics/  stories/  weather/
 ├── book/                     # 20-chapter conceptual guide + architecture documentation
 ├── artifacts/                # Transient deliverables (git-ignored): grill/plan/review/test reports
 ├── media/                    # Generated binary assets (git-ignored): images, audio, video

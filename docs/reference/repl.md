@@ -76,14 +76,18 @@ The interview state persists across turns and is cleared by `/new`.
 | `--max-iters <N>` | `10` | Maximum loop iterations. |
 | `--promise <TAG>` | `DONE` | Completion tag — the loop ends when the model emits `<promise>DONE</promise>`. |
 
+The `--until` target mode is automatically detected:
+- Explicit prefixes: `cmd:<command>` forces shell command execution; `eval:<criteria>` or `text:<criteria>` forces LLM evaluator inspection.
+- Auto-detection: treated as a shell command if it contains operators (`|`, `&&`, `||`, `>`, `<`, `$()`, `` ` ``), path prefixes (`./`, `../`, `/`, drive letters), or starts with known tools (`cargo`, `npm`, `pnpm`, `yarn`, `bun`, `python`, `pytest`, `git`, `test`, `grep`, `cat`, `ls`, etc.); otherwise treated as natural-language criteria.
+
 ## `/artifact` — deliverable management
 
 ```text
-/artifact list                      Artifact names in this session
-/artifact view <name> [version]     Preview artifact content
+/artifact list                      Artifact names in this session (alias: ls)
+/artifact view <name> [version]     Preview artifact content (aliases: cat, show, read)
 /artifact versions <name>           Stored versions of an artifact
 /artifact promote <name> <wiki_dst> Promote an artifact into the wiki knowledge base
-/artifact clean <name>              Remove every version of an artifact
+/artifact clean <name>              Remove every version of an artifact (alias: clear)
 /artifact --help                    Command help
 ```
 
