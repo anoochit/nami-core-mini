@@ -237,7 +237,7 @@ fn fmt_int(value: i64) -> String {
 /// Summarize tool response into lines for the `tool:` section
 ///
 /// - `error` (Nami tool convention) → `❌` line
-/// - `outputs` (media tools: path + bytes + duration) → `✅` line + list of paths
+/// - `outputs` (media tools: artifact + bytes + duration) → `✅` line + artifact names
 /// - other → `✅` line + short JSON (truncated at 160 chars)
 fn tool_result_lines(name: &str, response: &Value) -> Vec<String> {
     if let Some(err) = response.get("error").and_then(Value::as_str) {
@@ -247,8 +247,11 @@ fn tool_result_lines(name: &str, response: &Value) -> Vec<String> {
     if let Some(outputs) = response.get("outputs").and_then(Value::as_array) {
         let mut lines = vec![format!("✅ {name}")];
         for output in outputs {
-            let path = output.get("path").and_then(Value::as_str).unwrap_or("?");
+            let artifact = output.get("artifact").and_then(Value::as_str).unwrap_or("?");
             let mut meta: Vec<String> = Vec::new();
+            if let Some(version) = output.get("version").and_then(Value::as_i64) {
+                meta.push(format!("v{version}"));
+            }
             if let Some(bytes) = output.get("bytes").and_then(Value::as_u64) {
                 meta.push(fmt_bytes(bytes));
             }
@@ -256,9 +259,9 @@ fn tool_result_lines(name: &str, response: &Value) -> Vec<String> {
                 meta.push(format!("{secs:.1}s"));
             }
             if meta.is_empty() {
-                lines.push(format!("  {path}"));
+                lines.push(format!("  {artifact}"));
             } else {
-                lines.push(format!("  {path} ({})", meta.join(" · ")));
+                lines.push(format!("  {artifact} ({})", meta.join(" · ")));
             }
         }
         return lines;
@@ -1100,17 +1103,17 @@ mod tests {
     }
 
     #[test]
-    fn tool_result_lines_media_outputs_list_paths_with_size_and_duration() {
+    fn tool_result_lines_media_outputs_list_artifacts_with_size_and_duration() {
         let response = serde_json::json!({
             "status": "ok",
+            "manifest": "run-abc12345-manifest.json",
             "outputs": [
-                {"path": "media/run-1/video-1.mp4", "bytes": 1_258_291, "duration_seconds": 8.03}
-            ],
-            "run_dir": "media/run-1"
+                {"artifact": "run-abc12345-video-1.mp4", "version": 1, "bytes": 1_258_291, "duration_seconds": 8.03}
+            ]
         });
         let lines = tool_result_lines("generate_video", &response);
         assert_eq!(lines[0], "✅ generate_video");
-        assert_eq!(lines[1], "  media/run-1/video-1.mp4 (1.2 MB · 8.0s)");
+        assert_eq!(lines[1], "  run-abc12345-video-1.mp4 (v1 · 1.2 MB · 8.0s)");
     }
 
     #[test]

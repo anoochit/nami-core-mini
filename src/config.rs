@@ -340,7 +340,8 @@ pub struct MediaConfig {
     /// Music generation model (Lyria) — returns inlineData as audio/mpeg (~30s clip)
     #[serde(default = "default_media_music_model")]
     pub music_model: String,
-    /// Output directory for generated media files
+    /// Base directory for transient ffmpeg scratch dirs (`.scratch/<run_id>`, removed
+    /// after each run) — generated media itself is stored as artifacts, not here
     #[serde(default = "default_media_output_dir")]
     pub output_dir: PathBuf,
     /// Poll interval between video interaction checks (seconds)
