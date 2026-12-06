@@ -25,20 +25,10 @@ use std::sync::Arc;
 pub enum ArtifactCommand {
     Help,
     List,
-    View {
-        name: String,
-        version: Option<i64>,
-    },
-    Versions {
-        name: String,
-    },
-    Clean {
-        name: String,
-    },
-    Promote {
-        src: String,
-        target: PathBuf,
-    },
+    View { name: String, version: Option<i64> },
+    Versions { name: String },
+    Clean { name: String },
+    Promote { src: String, target: PathBuf },
 }
 
 /// Tokenizes `/artifact` arguments.
@@ -127,7 +117,9 @@ impl ArtifactScope {
 }
 
 /// Creates a `FileArtifactService` rooted at `base_dir`.
-pub fn create_file_artifact_service(base_dir: impl Into<PathBuf>) -> anyhow::Result<Arc<FileArtifactService>> {
+pub fn create_file_artifact_service(
+    base_dir: impl Into<PathBuf>,
+) -> anyhow::Result<Arc<FileArtifactService>> {
     let svc = FileArtifactService::new(base_dir)
         .map_err(|e| anyhow::anyhow!("Failed to initialize FileArtifactService: {e}"))?;
     Ok(Arc::new(svc))
@@ -318,10 +310,19 @@ mod tests {
     #[test]
     fn test_tokenize_artifact_args() {
         assert_eq!(tokenize_artifact_args("").unwrap(), ArtifactCommand::Help);
-        assert_eq!(tokenize_artifact_args("help").unwrap(), ArtifactCommand::Help);
-        assert_eq!(tokenize_artifact_args("--help").unwrap(), ArtifactCommand::Help);
+        assert_eq!(
+            tokenize_artifact_args("help").unwrap(),
+            ArtifactCommand::Help
+        );
+        assert_eq!(
+            tokenize_artifact_args("--help").unwrap(),
+            ArtifactCommand::Help
+        );
 
-        assert_eq!(tokenize_artifact_args("list").unwrap(), ArtifactCommand::List);
+        assert_eq!(
+            tokenize_artifact_args("list").unwrap(),
+            ArtifactCommand::List
+        );
         assert_eq!(tokenize_artifact_args("ls").unwrap(), ArtifactCommand::List);
         assert!(tokenize_artifact_args("list artifacts").is_err());
 
@@ -434,14 +435,17 @@ mod tests {
         let base = std::env::temp_dir().join(format!("nami_promote_{}", uuid::Uuid::new_v4()));
         let service = InMemoryArtifactService::new();
         let scope = scope("sess-1");
-        save_text(&service, &scope, "user:grill_demo.md", "# Decisions\n- Use Axum").await?;
+        save_text(
+            &service,
+            &scope,
+            "user:grill_demo.md",
+            "# Decisions\n- Use Axum",
+        )
+        .await?;
 
         let target = base.join("wiki/research/demo.md");
         promote_artifact(&service, &scope, "user:grill_demo.md", &target).await?;
-        assert_eq!(
-            std::fs::read_to_string(&target)?,
-            "# Decisions\n- Use Axum"
-        );
+        assert_eq!(std::fs::read_to_string(&target)?, "# Decisions\n- Use Axum");
 
         let _ = std::fs::remove_dir_all(&base);
         Ok(())
@@ -449,10 +453,19 @@ mod tests {
 
     #[test]
     fn test_slugify_topic_and_default_names() {
-        assert_eq!(slugify_topic("Add JWT authentication"), "add_jwt_authentication");
+        assert_eq!(
+            slugify_topic("Add JWT authentication"),
+            "add_jwt_authentication"
+        );
         assert_eq!(slugify_topic("Rate-Limiter (v2.0)"), "rate_limiter_v2_0");
         assert_eq!(slugify_topic("   "), "untitled");
-        assert_eq!(default_grill_name("Rate Limiting"), "user:grill_rate_limiting.md");
-        assert_eq!(default_plan_name("Implement Cache"), "user:plan_implement_cache.md");
+        assert_eq!(
+            default_grill_name("Rate Limiting"),
+            "user:grill_rate_limiting.md"
+        );
+        assert_eq!(
+            default_plan_name("Implement Cache"),
+            "user:plan_implement_cache.md"
+        );
     }
 }

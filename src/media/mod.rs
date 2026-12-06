@@ -157,7 +157,8 @@ mod tests {
     #[test]
     fn test_create_scratch_dir_under_output_dir() {
         let cfg = MediaConfig {
-            output_dir: std::env::temp_dir().join(format!("nami-media-test-{}", uuid::Uuid::new_v4())),
+            output_dir: std::env::temp_dir()
+                .join(format!("nami-media-test-{}", uuid::Uuid::new_v4())),
             ..Default::default()
         };
         let d1 = create_scratch_dir(&cfg, "ab12cd34").unwrap();
@@ -181,7 +182,11 @@ mod tests {
         assert_eq!(scratch_segment("ab12cd34"), "ab12cd34");
         assert!(!scratch_segment("../evil").contains('/'));
         assert!(!scratch_segment("..\\evil").contains('\\'));
-        assert_eq!(scratch_segment(".."), "run", "all-underscore collapses to run");
+        assert_eq!(
+            scratch_segment(".."),
+            "run",
+            "all-underscore collapses to run"
+        );
         assert_eq!(scratch_segment(""), "run");
     }
 

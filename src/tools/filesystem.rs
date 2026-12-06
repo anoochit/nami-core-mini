@@ -285,19 +285,32 @@ mod tests {
         let guard = WorkspaceGuard::new(vec![std::path::PathBuf::from("./")], false).unwrap();
         let tools = create_filesystem_toolset(guard);
         let names: Vec<String> = tools.iter().map(|t| t.name().to_string()).collect();
-        assert_eq!(names, vec!["read_file", "write_file", "list_files", "execute_command"]);
+        assert_eq!(
+            names,
+            vec!["read_file", "write_file", "list_files", "execute_command"]
+        );
     }
 
     #[tokio::test]
     async fn test_execute_command_echo() {
         let guard = WorkspaceGuard::new(vec![std::path::PathBuf::from("./")], false).unwrap();
         let tools = create_filesystem_toolset(guard);
-        let exec_tool = tools.into_iter().find(|t| t.name() == "execute_command").unwrap();
+        let exec_tool = tools
+            .into_iter()
+            .find(|t| t.name() == "execute_command")
+            .unwrap();
 
         let dummy_ctx = Arc::new(adk_rust::tool::SimpleToolContext::new("test"));
-        let res = exec_tool.execute(dummy_ctx, json!({ "command": "echo hello_nami_test" })).await.unwrap();
+        let res = exec_tool
+            .execute(dummy_ctx, json!({ "command": "echo hello_nami_test" }))
+            .await
+            .unwrap();
 
-        assert_eq!(res["success"], true, "Expected success in tool result: {:?}", res);
+        assert_eq!(
+            res["success"], true,
+            "Expected success in tool result: {:?}",
+            res
+        );
         assert_eq!(res["exit_code"], 0);
         let stdout = res["stdout"].as_str().unwrap();
         assert!(stdout.contains("hello_nami_test"));
@@ -307,10 +320,16 @@ mod tests {
     async fn test_execute_command_read_only_rejected() {
         let guard = WorkspaceGuard::new(vec![std::path::PathBuf::from("./")], true).unwrap();
         let tools = create_filesystem_toolset(guard);
-        let exec_tool = tools.into_iter().find(|t| t.name() == "execute_command").unwrap();
+        let exec_tool = tools
+            .into_iter()
+            .find(|t| t.name() == "execute_command")
+            .unwrap();
 
         let dummy_ctx = Arc::new(adk_rust::tool::SimpleToolContext::new("test"));
-        let res = exec_tool.execute(dummy_ctx, json!({ "command": "echo hello" })).await.unwrap();
+        let res = exec_tool
+            .execute(dummy_ctx, json!({ "command": "echo hello" }))
+            .await
+            .unwrap();
 
         assert!(res.get("error").is_some());
         let err = res["error"].as_str().unwrap();

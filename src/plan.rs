@@ -212,11 +212,9 @@ async fn run_plan_inner(
 
     let prompt = build_plan_prompt(&spec.task, grill_context.as_deref());
     let response = client.run_stream(&prompt).await?;
-    let (stats, answer) = crate::cli::render_stream_response(
-        response,
-        crate::config::DisplayOptions::all_enabled(),
-    )
-    .await;
+    let (stats, answer) =
+        crate::cli::render_stream_response(response, crate::config::DisplayOptions::all_enabled())
+            .await;
 
     if let Some(line) = crate::cli::stats_line(&stats) {
         println!("\n{line}");
@@ -275,7 +273,10 @@ async fn load_grill_context(
         crate::artifact::slugify_topic(task)
     ));
     if let Ok(content) = tokio::fs::read_to_string(&legacy).await {
-        println!("  [plan] Incorporating decisions from {}.", legacy.display());
+        println!(
+            "  [plan] Incorporating decisions from {}.",
+            legacy.display()
+        );
         return Some(content);
     }
     if let Ok(content) = tokio::fs::read_to_string("GRILL.md").await {

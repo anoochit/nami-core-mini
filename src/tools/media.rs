@@ -418,7 +418,10 @@ pub fn create_tts_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                     Ok(k) => k,
                     Err(e) => return Ok(json!({ "error": e.to_string() })),
                 };
-                let voice = params.voice_id.clone().unwrap_or_else(|| cfg.tts_voice.clone());
+                let voice = params
+                    .voice_id
+                    .clone()
+                    .unwrap_or_else(|| cfg.tts_voice.clone());
                 let Some(store) = ctx.artifacts() else {
                     return Ok(json!({ "error": NO_STORE }));
                 };
@@ -448,9 +451,7 @@ pub fn create_tts_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                 match outcome {
                     Ok(clips) => {
                         let want_mp3 = params.output_format.as_deref() == Some("mp3");
-                        if want_mp3
-                            && let Err(e) = media::assemble::ensure_ffmpeg().await
-                        {
+                        if want_mp3 && let Err(e) = media::assemble::ensure_ffmpeg().await {
                             let msg = format!("output_format=mp3 requires ffmpeg: {e}");
                             manifest.finish_err(&msg);
                             save_manifest(&store, &run_id, &manifest).await;
@@ -460,8 +461,15 @@ pub fn create_tts_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                             }));
                         }
 
-                        match store_tts_clips(&store, &cfg, &run_id, &mut manifest, &clips, want_mp3)
-                            .await
+                        match store_tts_clips(
+                            &store,
+                            &cfg,
+                            &run_id,
+                            &mut manifest,
+                            &clips,
+                            want_mp3,
+                        )
+                        .await
                         {
                             Ok(outputs) => {
                                 manifest.finish_ok();
@@ -572,7 +580,8 @@ pub fn create_music_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                     json!({ "style": params.style }),
                 );
 
-                let music_prompt = music::compose_music_prompt(&params.prompt, params.style.as_deref());
+                let music_prompt =
+                    music::compose_music_prompt(&params.prompt, params.style.as_deref());
                 let outcome = music::generate(
                     &api_key,
                     &cfg.music_model,
@@ -749,7 +758,9 @@ async fn resolve_reference_image(
     value: &str,
 ) -> std::result::Result<(String, String), String> {
     let artifact_err = match store.load(value).await {
-        Ok(Part::InlineData { mime_type, data, .. }) => {
+        Ok(Part::InlineData {
+            mime_type, data, ..
+        }) => {
             if !mime_type.starts_with("image/") {
                 return Err(format!(
                     "artifact `{value}` is not an image (mime `{mime_type}`)"
@@ -950,17 +961,16 @@ fn string_arg(args: &Value, key: &str, legacy: &str) -> Option<String> {
 /// Note: Uses full `std::result::Result` because ADK prelude shadows `Result`
 /// with `Result<T, AdkError>`.
 fn parse_assemble_args(args: &Value) -> std::result::Result<AssembleAudioVideoParams, String> {
-    let video = string_arg(args, "video", "video_path")
-        .ok_or_else(|| "Missing required argument: video (artifact name or workspace path)".to_string())?;
+    let video = string_arg(args, "video", "video_path").ok_or_else(|| {
+        "Missing required argument: video (artifact name or workspace path)".to_string()
+    })?;
     let audio = string_arg(args, "audio", "audio_path");
     let music = string_arg(args, "music", "music_path");
 
     if audio.is_none() && music.is_none() && !keep_video_audio_of(args) {
-        return Err(
-            "nothing to assemble — provide audio and/or music, or set \
+        return Err("nothing to assemble — provide audio and/or music, or set \
              keep_video_audio=true"
-                .to_string(),
-        );
+            .to_string());
     }
 
     let music_volume = match args.get("music_volume").and_then(Value::as_f64) {
@@ -1063,12 +1073,14 @@ pub fn create_assemble_tool(
                 let run_id = new_run_id();
                 let scratch = match media::create_scratch_dir(&media_cfg, &run_id) {
                     Ok(dir) => dir,
-                    Err(e) => return Ok(json!({ "error": format!("cannot create scratch dir: {e}") })),
+                    Err(e) => {
+                        return Ok(json!({ "error": format!("cannot create scratch dir: {e}") }));
+                    }
                 };
 
                 let outcome: std::result::Result<(String, i64, u64), String> = async {
-                    let video = materialize_input(&store, &guard, &params.video, &scratch, "video")
-                        .await?;
+                    let video =
+                        materialize_input(&store, &guard, &params.video, &scratch, "video").await?;
                     let narration = match &params.audio {
                         Some(value) => {
                             Some(materialize_input(&store, &guard, value, &scratch, "audio").await?)
@@ -1084,13 +1096,14 @@ pub fn create_assemble_tool(
 
                     // Music volume: default 0.3 when mixing with other sources, 1.0 when music only
                     let keep_video_audio = params.keep_video_audio.unwrap_or(false);
-                    let music_volume = params.music_volume.unwrap_or(if keep_video_audio
-                        || narration.is_some()
-                    {
-                        0.3
-                    } else {
-                        1.0
-                    });
+                    let music_volume =
+                        params
+                            .music_volume
+                            .unwrap_or(if keep_video_audio || narration.is_some() {
+                                0.3
+                            } else {
+                                1.0
+                            });
 
                     let out_path = scratch.join("assembled-1.mp4");
                     let ffmpeg_args =
@@ -1460,19 +1473,28 @@ mod tests {
             artifact_name(&run_id, "image", 1, "png"),
             format!("run-{run_id}-image-1.png")
         );
-        assert_eq!(manifest_name(&run_id), format!("run-{run_id}-manifest.json"));
+        assert_eq!(
+            manifest_name(&run_id),
+            format!("run-{run_id}-manifest.json")
+        );
         for name in [
             artifact_name(&run_id, "image", 1, "png"),
             manifest_name(&run_id),
         ] {
-            assert!(!name.contains('/') && !name.contains('\\'), "invalid name {name}");
+            assert!(
+                !name.contains('/') && !name.contains('\\'),
+                "invalid name {name}"
+            );
         }
     }
 
     /// Artifact names materialize to safe scratch file names
     #[test]
     fn test_scratch_file_name() {
-        assert_eq!(scratch_file_name("run-abc-image-1.png"), "run-abc-image-1.png");
+        assert_eq!(
+            scratch_file_name("run-abc-image-1.png"),
+            "run-abc-image-1.png"
+        );
         assert_eq!(scratch_file_name("user:profile.png"), "user_profile.png");
         assert_eq!(scratch_file_name(".."), "input.bin");
         assert_eq!(scratch_file_name(""), "input.bin");
@@ -1497,7 +1519,9 @@ mod tests {
 
         let loaded = store.load(name).await.unwrap();
         match loaded {
-            Part::InlineData { mime_type, data, .. } => {
+            Part::InlineData {
+                mime_type, data, ..
+            } => {
                 assert_eq!(mime_type, "image/png");
                 assert_eq!(data, vec![0x89, 0x50, 0x4E, 0x47]);
             }

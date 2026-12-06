@@ -140,9 +140,7 @@ pub async fn build_nami_agent(
                 AgentTool::Wiki => {
                     sub_builder.tool(create_wiki_search_tool(Arc::clone(&memory_service)))
                 }
-                AgentTool::Artifacts => {
-                    sub_builder.tool(Arc::new(LoadArtifactsTool::new()))
-                }
+                AgentTool::Artifacts => sub_builder.tool(Arc::new(LoadArtifactsTool::new())),
                 // Media tools (Gemini image/TTS/video) — built from `media.*` in nami.json
                 // Returns empty vec when `media.enabled` is false (warned below)
                 AgentTool::Media => {

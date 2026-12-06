@@ -247,7 +247,10 @@ fn tool_result_lines(name: &str, response: &Value) -> Vec<String> {
     if let Some(outputs) = response.get("outputs").and_then(Value::as_array) {
         let mut lines = vec![format!("✅ {name}")];
         for output in outputs {
-            let artifact = output.get("artifact").and_then(Value::as_str).unwrap_or("?");
+            let artifact = output
+                .get("artifact")
+                .and_then(Value::as_str)
+                .unwrap_or("?");
             let mut meta: Vec<String> = Vec::new();
             if let Some(version) = output.get("version").and_then(Value::as_i64) {
                 meta.push(format!("v{version}"));
@@ -453,10 +456,7 @@ pub async fn render_stream_response(
 ///
 /// Returns `Some(expanded_prompt)` if `cmd_name` matches a configured shortcut.
 /// Supports optional `{args}` placeholder in template, or appends args on a new line.
-pub fn expand_custom_command(
-    commands: &HashMap<String, String>,
-    line: &str,
-) -> Option<String> {
+pub fn expand_custom_command(commands: &HashMap<String, String>, line: &str) -> Option<String> {
     if !line.starts_with('/') {
         return None;
     }
@@ -603,8 +603,12 @@ pub async fn run_repl(
             println!("  /session  - Show current session info");
             println!("  /stats    - Show session token usage (prompt, output, thinking)");
             println!("  /skills   - List auto-loaded skills (.skills/)");
-            println!("  /grill    - Interview to clarify requirements and save a user:grill_<topic>.md artifact");
-            println!("  /plan     - Generate structured implementation plan in a user:plan_<topic>.md artifact");
+            println!(
+                "  /grill    - Interview to clarify requirements and save a user:grill_<topic>.md artifact"
+            );
+            println!(
+                "  /plan     - Generate structured implementation plan in a user:plan_<topic>.md artifact"
+            );
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
             println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
@@ -733,11 +737,19 @@ pub async fn run_repl(
             match crate::artifact::tokenize_artifact_args(rest) {
                 Ok(crate::artifact::ArtifactCommand::Help) => {
                     println!("Artifact Commands:");
-                    println!("  /artifact list                      - List artifact names in this session");
+                    println!(
+                        "  /artifact list                      - List artifact names in this session"
+                    );
                     println!("  /artifact view <name> [version]     - Preview artifact content");
-                    println!("  /artifact versions <name>           - List stored versions of an artifact");
-                    println!("  /artifact promote <name> <wiki_dst> - Promote artifact to wiki knowledge base");
-                    println!("  /artifact clean <name>              - Remove every version of an artifact");
+                    println!(
+                        "  /artifact versions <name>           - List stored versions of an artifact"
+                    );
+                    println!(
+                        "  /artifact promote <name> <wiki_dst> - Promote artifact to wiki knowledge base"
+                    );
+                    println!(
+                        "  /artifact clean <name>              - Remove every version of an artifact"
+                    );
                     println!("  /artifact --help                    - Show this help message\n");
                 }
                 Ok(cmd) => {
@@ -764,8 +776,13 @@ pub async fn run_repl(
                             }
                         }
                         crate::artifact::ArtifactCommand::View { name, version } => {
-                            match crate::artifact::load_text(service.as_ref(), &scope, &name, version)
-                                .await
+                            match crate::artifact::load_text(
+                                service.as_ref(),
+                                &scope,
+                                &name,
+                                version,
+                            )
+                            .await
                             {
                                 Ok(content) => {
                                     let label = match version {

@@ -15,8 +15,9 @@ impl WorkspaceGuard {
             // If configured root does not exist on disk yet, create it first (e.g. ./wiki/)
             // so canonicalization succeeds and always yields an absolute path.
             if !path.exists() {
-                std::fs::create_dir_all(&path)
-                    .with_context(|| format!("Failed to create allowed workspace root: {:?}", path))?;
+                std::fs::create_dir_all(&path).with_context(|| {
+                    format!("Failed to create allowed workspace root: {:?}", path)
+                })?;
             }
             // Canonicalization must succeed: relative root (e.g. "./") compared against
             // absolute target path with starts_with() will always fail (causing total access denial).
@@ -94,7 +95,10 @@ mod tests {
         let missing = dir.join("docs");
 
         let guard = WorkspaceGuard::new(vec![missing.clone()], false).unwrap();
-        assert!(missing.exists(), "missing allowed root must be auto-created");
+        assert!(
+            missing.exists(),
+            "missing allowed root must be auto-created"
+        );
         assert!(
             guard.allowed_roots[0].is_absolute(),
             "created root must canonicalize to absolute"

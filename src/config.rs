@@ -68,13 +68,35 @@ impl Default for ServerOptionsConfig {
 pub struct CliOptionsConfig {
     #[serde(default = "default_cli_user_id")]
     pub user_id: String,
-    #[serde(default = "default_display_true", alias = "thinking", alias = "show_thinking")]
+    #[serde(
+        default = "default_display_true",
+        alias = "thinking",
+        alias = "show_thinking"
+    )]
     pub show_thinking: bool,
-    #[serde(default = "default_display_true", alias = "tool_call", alias = "tool_calls", alias = "show_tool_calls", alias = "show_tool_call")]
+    #[serde(
+        default = "default_display_true",
+        alias = "tool_call",
+        alias = "tool_calls",
+        alias = "show_tool_calls",
+        alias = "show_tool_call"
+    )]
     pub show_tool_call: bool,
-    #[serde(default = "default_display_true", alias = "tool_result", alias = "tool_results", alias = "show_tool_results", alias = "show_tool_result")]
+    #[serde(
+        default = "default_display_true",
+        alias = "tool_result",
+        alias = "tool_results",
+        alias = "show_tool_results",
+        alias = "show_tool_result"
+    )]
     pub show_tool_result: bool,
-    #[serde(default = "default_display_true", alias = "answer", alias = "show_answer", alias = "show_answer_label", alias = "answer_label")]
+    #[serde(
+        default = "default_display_true",
+        alias = "answer",
+        alias = "show_answer",
+        alias = "show_answer_label",
+        alias = "answer_label"
+    )]
     pub show_answer: bool,
     #[serde(default)]
     pub display: Option<DisplayOptions>,
@@ -120,16 +142,38 @@ impl CliOptionsConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplayOptions {
     /// Show model thinking process (`🤔 thinking`)
-    #[serde(default = "default_display_true", alias = "thinking", alias = "show_thinking")]
+    #[serde(
+        default = "default_display_true",
+        alias = "thinking",
+        alias = "show_thinking"
+    )]
     pub show_thinking: bool,
     /// Show tool invocations (`🔧 name(args)`)
-    #[serde(default = "default_display_true", alias = "tool_call", alias = "tool_calls", alias = "show_tool_calls", alias = "show_tool_call")]
+    #[serde(
+        default = "default_display_true",
+        alias = "tool_call",
+        alias = "tool_calls",
+        alias = "show_tool_calls",
+        alias = "show_tool_call"
+    )]
     pub show_tool_call: bool,
     /// Show tool results (`✅ name` / `❌ name`)
-    #[serde(default = "default_display_true", alias = "tool_result", alias = "tool_results", alias = "show_tool_results", alias = "show_tool_result")]
+    #[serde(
+        default = "default_display_true",
+        alias = "tool_result",
+        alias = "tool_results",
+        alias = "show_tool_results",
+        alias = "show_tool_result"
+    )]
     pub show_tool_result: bool,
     /// Show answer header (`💬 answer`)
-    #[serde(default = "default_display_true", alias = "answer", alias = "show_answer", alias = "show_answer_label", alias = "answer_label")]
+    #[serde(
+        default = "default_display_true",
+        alias = "answer",
+        alias = "show_answer",
+        alias = "show_answer_label",
+        alias = "answer_label"
+    )]
     pub show_answer: bool,
 }
 
@@ -737,6 +781,9 @@ mod tests {
 
         let config: NamiConfig = serde_json::from_str(json).unwrap();
         assert_eq!(config.commands.len(), 2);
-        assert_eq!(config.commands.get("review").unwrap(), "Inspect the codebase changes");
+        assert_eq!(
+            config.commands.get("review").unwrap(),
+            "Inspect the codebase changes"
+        );
     }
 }

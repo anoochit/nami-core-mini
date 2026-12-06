@@ -316,7 +316,10 @@ mod tests {
         assert!(s.contains("-shortest"));
         assert!(s.contains("-movflags +faststart"));
         assert!(s.contains("media/run-1/assembled-1.mp4"));
-        assert!(!s.contains("filter_complex"), "single source does not use amix");
+        assert!(
+            !s.contains("filter_complex"),
+            "single source does not use amix"
+        );
     }
 
     /// narration + music → filter_complex amix + music volume adjustment
