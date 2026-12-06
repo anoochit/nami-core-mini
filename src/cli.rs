@@ -519,7 +519,11 @@ pub fn is_builtin_command(line: &str) -> bool {
 }
 
 /// Runs interactive REPL, reads lines from stdin and sends requests via NamiApiClient
-pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiConfig) -> anyhow::Result<()> {
+pub async fn run_repl(
+    client: &mut NamiApiClient,
+    config: &crate::config::NamiConfig,
+    artifacts: Option<std::sync::Arc<dyn adk_artifact::ArtifactService>>,
+) -> anyhow::Result<()> {
     println!();
     println!("  Nami - ({})", client.app_name());
     println!("  Type a message to chat. Type 'exit' to quit or '/help' for options.");
@@ -596,8 +600,8 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             println!("  /session  - Show current session info");
             println!("  /stats    - Show session token usage (prompt, output, thinking)");
             println!("  /skills   - List auto-loaded skills (.skills/)");
-            println!("  /grill    - Interview to clarify requirements and write artifacts/grill_<topic>.md");
-            println!("  /plan     - Generate structured implementation plan in artifacts/plan_<topic>.md");
+            println!("  /grill    - Interview to clarify requirements and save a user:grill_<topic>.md artifact");
+            println!("  /plan     - Generate structured implementation plan in a user:plan_<topic>.md artifact");
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
             println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
@@ -619,10 +623,10 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 Ok(crate::grill::GrillCommand::Help) => {
                     println!("Grilling Interview Commands:");
                     println!(
-                        "  /grill \"<topic>\" [--out <path>] - Start an architectural interview (default: artifacts/grill_<topic>.md)"
+                        "  /grill \"<topic>\" [--out <name>] - Start an architectural interview (default: user:grill_<topic>.md)"
                     );
                     println!(
-                        "  /grill done [--out <path>]       - Compile decisions into artifact file"
+                        "  /grill done [--out <name>]       - Compile decisions into an artifact"
                     );
                     println!(
                         "  /grill status                    - Show active grilling session state"
@@ -636,7 +640,7 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                     if grill_session.active {
                         println!("Active Grilling Session:");
                         println!("  Topic:  {}", grill_session.topic);
-                        println!("  Output: {}\n", grill_session.out_path.display());
+                        println!("  Output: {}\n", grill_session.out_name);
                     } else {
                         println!(
                             "No active grilling session. Start one with /grill \"<topic>\".\n"
@@ -647,11 +651,12 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                     grill_session = crate::grill::GrillSessionState::default();
                     println!("Active grilling session reset.\n");
                 }
-                Ok(crate::grill::GrillCommand::Done { out_path }) => {
-                    crate::grill::finish_grill(client, &mut grill_session, out_path).await?;
+                Ok(crate::grill::GrillCommand::Done { out_name }) => {
+                    crate::grill::finish_grill(client, &mut grill_session, out_name, &artifacts)
+                        .await?;
                 }
-                Ok(crate::grill::GrillCommand::Start { topic, out_path }) => {
-                    grill_session = crate::grill::start_grill(client, &topic, out_path).await?;
+                Ok(crate::grill::GrillCommand::Start { topic, out_name }) => {
+                    grill_session = crate::grill::start_grill(client, &topic, out_name).await?;
                 }
                 Err(e) => {
                     eprintln!("Error: {}\n", e);
@@ -667,10 +672,10 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 Ok(None) => {
                     println!("Plan Commands:");
                     println!(
-                        "  /plan \"<task>\" [--out <path>]  - Create an implementation plan (default: artifacts/plan_<topic>.md)"
+                        "  /plan \"<task>\" [--out <name>]  - Create an implementation plan (default: user:plan_<topic>.md)"
                     );
                     println!(
-                        "  --out <path>                   - Destination file (default: artifacts/plan_<topic>.md)"
+                        "  --out <name>                   - Destination artifact name (default: user:plan_<topic>.md)"
                     );
                     println!("  /plan --help                   - Show this help message\n");
                     continue;
@@ -681,7 +686,7 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
                 }
             };
 
-            crate::plan::run_plan(client, spec).await?;
+            crate::plan::run_plan(client, spec, &artifacts).await?;
             continue;
         }
 
@@ -725,47 +730,95 @@ pub async fn run_repl(client: &mut NamiApiClient, config: &crate::config::NamiCo
             match crate::artifact::tokenize_artifact_args(rest) {
                 Ok(crate::artifact::ArtifactCommand::Help) => {
                     println!("Artifact Commands:");
-                    println!("  /artifact list [dir]               - List artifacts in directory (default: artifacts)");
-                    println!("  /artifact view <path>              - Preview artifact file contents");
-                    println!("  /artifact promote <src> <wiki_dst> - Copy artifact to wiki knowledge base");
-                    println!("  /artifact clean [dir]              - Remove all artifact files in directory");
-                    println!("  /artifact --help                   - Show this help message\n");
+                    println!("  /artifact list                      - List artifact names in this session");
+                    println!("  /artifact view <name> [version]     - Preview artifact content");
+                    println!("  /artifact versions <name>           - List stored versions of an artifact");
+                    println!("  /artifact promote <name> <wiki_dst> - Promote artifact to wiki knowledge base");
+                    println!("  /artifact clean <name>              - Remove every version of an artifact");
+                    println!("  /artifact --help                    - Show this help message\n");
                 }
-                Ok(crate::artifact::ArtifactCommand::List { dir }) => {
-                    match crate::artifact::list_artifacts(&dir) {
-                        Ok(items) if items.is_empty() => {
-                            println!("No artifacts found in `{}`.\n", dir.display());
-                        }
-                        Ok(items) => {
-                            println!("Artifacts in `{}` ({} items):", dir.display(), items.len());
-                            for (path, size) in items {
-                                println!("  {} ({})", path.display(), crate::artifact::format_size(size));
+                Ok(cmd) => {
+                    let Some(service) = artifacts.as_ref() else {
+                        eprintln!("Artifact store is not configured — cannot run `/artifact`.\n");
+                        continue;
+                    };
+                    let scope = crate::artifact::ArtifactScope::from_client(client);
+                    match cmd {
+                        crate::artifact::ArtifactCommand::Help => unreachable!(),
+                        crate::artifact::ArtifactCommand::List => {
+                            match crate::artifact::list_names(service.as_ref(), &scope).await {
+                                Ok(names) if names.is_empty() => {
+                                    println!("No artifacts found in the current session.\n");
+                                }
+                                Ok(names) => {
+                                    println!("Artifacts ({} items):", names.len());
+                                    for name in names {
+                                        println!("  {name}");
+                                    }
+                                    println!();
+                                }
+                                Err(e) => eprintln!("Error listing artifacts: {}\n", e),
                             }
-                            println!();
                         }
-                        Err(e) => eprintln!("Error listing artifacts: {}\n", e),
-                    }
-                }
-                Ok(crate::artifact::ArtifactCommand::View { path }) => {
-                    match crate::artifact::view_artifact(&path) {
-                        Ok(content) => {
-                            println!("--- Artifact: {} ---", path.display());
-                            println!("{content}");
-                            println!("--- End of Artifact ---\n");
+                        crate::artifact::ArtifactCommand::View { name, version } => {
+                            match crate::artifact::load_text(service.as_ref(), &scope, &name, version)
+                                .await
+                            {
+                                Ok(content) => {
+                                    let label = match version {
+                                        Some(v) => format!("{name} (v{v})"),
+                                        None => name,
+                                    };
+                                    println!("--- Artifact: {label} ---");
+                                    println!("{content}");
+                                    println!("--- End of Artifact ---\n");
+                                }
+                                Err(e) => eprintln!("Error viewing artifact: {}\n", e),
+                            }
                         }
-                        Err(e) => eprintln!("Error viewing artifact: {}\n", e),
-                    }
-                }
-                Ok(crate::artifact::ArtifactCommand::Clean { dir }) => {
-                    match crate::artifact::clean_artifacts(&dir) {
-                        Ok(count) => println!("Cleaned {} artifact item(s) from `{}`.\n", count, dir.display()),
-                        Err(e) => eprintln!("Error cleaning artifacts: {}\n", e),
-                    }
-                }
-                Ok(crate::artifact::ArtifactCommand::Promote { src, target }) => {
-                    match crate::artifact::promote_artifact(&src, &target) {
-                        Ok(()) => println!("Successfully promoted artifact `{}` -> `{}`.\n", src.display(), target.display()),
-                        Err(e) => eprintln!("Error promoting artifact: {}\n", e),
+                        crate::artifact::ArtifactCommand::Versions { name } => {
+                            match crate::artifact::list_versions(service.as_ref(), &scope, &name)
+                                .await
+                            {
+                                Ok(versions) if versions.is_empty() => {
+                                    println!("No versions stored for `{name}`.\n");
+                                }
+                                Ok(versions) => {
+                                    let list = versions
+                                        .iter()
+                                        .map(|v| v.to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ");
+                                    println!("Versions of `{name}`: {list}\n");
+                                }
+                                Err(e) => eprintln!("Error listing versions: {}\n", e),
+                            }
+                        }
+                        crate::artifact::ArtifactCommand::Clean { name } => {
+                            match crate::artifact::delete_artifact(service.as_ref(), &scope, &name)
+                                .await
+                            {
+                                Ok(()) => println!("Removed every version of `{name}`.\n"),
+                                Err(e) => eprintln!("Error cleaning artifacts: {}\n", e),
+                            }
+                        }
+                        crate::artifact::ArtifactCommand::Promote { src, target } => {
+                            match crate::artifact::promote_artifact(
+                                service.as_ref(),
+                                &scope,
+                                &src,
+                                &target,
+                            )
+                            .await
+                            {
+                                Ok(()) => println!(
+                                    "Successfully promoted artifact `{}` -> `{}`.\n",
+                                    src,
+                                    target.display()
+                                ),
+                                Err(e) => eprintln!("Error promoting artifact: {}\n", e),
+                            }
+                        }
                     }
                 }
                 Err(e) => {

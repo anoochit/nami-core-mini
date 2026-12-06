@@ -45,6 +45,10 @@ impl NamiApiClient {
         &self.app_name
     }
 
+    pub fn user_id(&self) -> &str {
+        &self.user_id
+    }
+
     pub fn session_id(&self) -> &str {
         &self.session_id
     }

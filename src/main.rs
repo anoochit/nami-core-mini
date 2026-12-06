@@ -233,7 +233,7 @@ async fn main() -> anyhow::Result<()> {
 
             match cli_args.command {
                 Command::Chat => {
-                    cli::run_repl(&mut client, &config).await?;
+                    cli::run_repl(&mut client, &config, artifact_service.clone()).await?;
                 }
                 Command::Ask(text) => {
                     let response = client.run_stream(&text).await?;

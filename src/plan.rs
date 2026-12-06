@@ -5,25 +5,28 @@
 //! with ready-to-run `/goal` commands.
 
 use crate::api_client::NamiApiClient;
+use adk_artifact::ArtifactService;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Specification for generating an implementation plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanSpec {
     pub task: String,
-    pub out_path: PathBuf,
+    /// Artifact name the plan is saved to (e.g. `user:plan_<slug>.md`).
+    pub out_name: String,
 }
 
 impl Default for PlanSpec {
     fn default() -> Self {
         Self {
             task: String::new(),
-            out_path: PathBuf::from("artifacts/plan_untitled.md"),
+            out_name: "user:plan_untitled.md".to_string(),
         }
     }
 }
 
-/// Tokenizes arguments for `/plan "<task>" [--out <path>]`.
+/// Tokenizes arguments for `/plan "<task>" [--out <name>]`.
 pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
     let trimmed = input.trim();
     if trimmed.is_empty() || trimmed == "--help" || trimmed == "-h" || trimmed == "help" {
@@ -71,7 +74,7 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
     }
 
     let mut task_parts = Vec::new();
-    let mut custom_out_path = None;
+    let mut custom_out_name = None;
 
     let mut idx = 0;
     while idx < tokens.len() {
@@ -81,9 +84,9 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
             if idx >= tokens.len() {
                 anyhow::bail!("Missing value for --out");
             }
-            custom_out_path = Some(PathBuf::from(&tokens[idx]));
+            custom_out_name = Some(tokens[idx].clone());
         } else if let Some(val) = tok.strip_prefix("--out=") {
-            custom_out_path = Some(PathBuf::from(val));
+            custom_out_name = Some(val.to_string());
         } else if tok.starts_with('-') {
             anyhow::bail!("Unknown option: {}", tok);
         } else {
@@ -93,16 +96,13 @@ pub fn tokenize_plan_args(input: &str) -> anyhow::Result<Option<PlanSpec>> {
     }
 
     if task_parts.is_empty() {
-        anyhow::bail!("Missing task description. Usage: /plan \"<task>\" [--out <path>]");
+        anyhow::bail!("Missing task description. Usage: /plan \"<task>\" [--out <name>]");
     }
 
     let task = task_parts.join(" ");
-    let out_path = custom_out_path.unwrap_or_else(|| crate::artifact::default_plan_path(&task));
+    let out_name = custom_out_name.unwrap_or_else(|| crate::artifact::default_plan_name(&task));
 
-    Ok(Some(PlanSpec {
-        task,
-        out_path,
-    }))
+    Ok(Some(PlanSpec { task, out_name }))
 }
 
 /// Constructs the prompt for the Senior Software Architect to create an implementation plan.
@@ -179,9 +179,13 @@ pub fn clean_plan_markdown(raw: &str) -> String {
 }
 
 /// Runs the `/plan` command in chat mode.
-pub async fn run_plan(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::Result<()> {
+pub async fn run_plan(
+    client: &mut NamiApiClient,
+    spec: PlanSpec,
+    artifacts: &Option<Arc<dyn ArtifactService>>,
+) -> anyhow::Result<()> {
     tokio::select! {
-        res = run_plan_inner(client, spec) => res,
+        res = run_plan_inner(client, spec, artifacts) => res,
         _ = tokio::signal::ctrl_c() => {
             println!("\n\n[plan] Interrupted (Ctrl-C). Returning to chat.\n");
             let _ = client.new_session().await;
@@ -190,24 +194,18 @@ pub async fn run_plan(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::Res
     }
 }
 
-async fn run_plan_inner(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::Result<()> {
+async fn run_plan_inner(
+    client: &mut NamiApiClient,
+    spec: PlanSpec,
+    artifacts: &Option<Arc<dyn ArtifactService>>,
+) -> anyhow::Result<()> {
     println!();
     println!("  [plan] Generating Implementation Plan");
     println!("  Task:     {}", spec.task);
-    println!("  Output:   {}", spec.out_path.display());
+    println!("  Output:   {}", spec.out_name);
     println!();
 
-    // Check for GRILL decisions in artifacts/ or root GRILL.md
-    let grill_path = crate::artifact::default_grill_path(&spec.task);
-    let grill_context = if let Ok(content) = tokio::fs::read_to_string(&grill_path).await {
-        println!("  [plan] Incorporating decisions from {}.", grill_path.display());
-        Some(content)
-    } else if let Ok(content) = tokio::fs::read_to_string("GRILL.md").await {
-        println!("  [plan] Incorporating existing GRILL.md decisions.");
-        Some(content)
-    } else {
-        None
-    };
+    let grill_context = load_grill_context(client, artifacts, &spec.task).await;
 
     // Always start a fresh session for planning to keep clean context
     client.new_session().await?;
@@ -225,27 +223,26 @@ async fn run_plan_inner(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::R
     }
     println!();
 
-    // Save the generated plan to out_path
+    // Save the generated plan as an artifact
     let cleaned = clean_plan_markdown(&answer);
     if !cleaned.is_empty() {
-        if let Some(parent) = spec.out_path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            tokio::fs::create_dir_all(parent).await.ok();
-        }
-        match tokio::fs::write(&spec.out_path, &cleaned).await {
-            Ok(_) => {
-                println!(
-                    "📄 [plan] Implementation plan saved to: {}\n",
-                    spec.out_path.display()
-                );
+        match artifacts {
+            None => {
+                eprintln!("⚠️  [plan] Artifact store is not configured — plan not saved.\n");
             }
-            Err(e) => {
-                eprintln!(
-                    "⚠️  [plan] Could not write {}: {}\n",
-                    spec.out_path.display(),
-                    e
-                );
+            Some(service) => {
+                let scope = crate::artifact::ArtifactScope::from_client(client);
+                match crate::artifact::save_text(service.as_ref(), &scope, &spec.out_name, &cleaned)
+                    .await
+                {
+                    Ok(version) => println!(
+                        "📄 [plan] Implementation plan saved as artifact `{}` (version {version})\n",
+                        spec.out_name
+                    ),
+                    Err(e) => {
+                        eprintln!("⚠️  [plan] Could not save `{}`: {e}\n", spec.out_name);
+                    }
+                }
             }
         }
     }
@@ -253,6 +250,39 @@ async fn run_plan_inner(client: &mut NamiApiClient, spec: PlanSpec) -> anyhow::R
     // Reset client to fresh session for returning to chat
     client.new_session().await?;
     Ok(())
+}
+
+/// Loads grilling decisions for `task`: the `user:grill_<slug>.md` artifact first,
+/// then legacy on-disk files (`artifacts/grill_<slug>.md`, root `GRILL.md`).
+async fn load_grill_context(
+    client: &NamiApiClient,
+    artifacts: &Option<Arc<dyn ArtifactService>>,
+    task: &str,
+) -> Option<String> {
+    let grill_name = crate::artifact::default_grill_name(task);
+    if let Some(service) = artifacts {
+        let scope = crate::artifact::ArtifactScope::from_client(client);
+        if let Ok(content) =
+            crate::artifact::load_text(service.as_ref(), &scope, &grill_name, None).await
+        {
+            println!("  [plan] Incorporating decisions from artifact `{grill_name}`.");
+            return Some(content);
+        }
+    }
+
+    let legacy = PathBuf::from(format!(
+        "artifacts/grill_{}.md",
+        crate::artifact::slugify_topic(task)
+    ));
+    if let Ok(content) = tokio::fs::read_to_string(&legacy).await {
+        println!("  [plan] Incorporating decisions from {}.", legacy.display());
+        return Some(content);
+    }
+    if let Ok(content) = tokio::fs::read_to_string("GRILL.md").await {
+        println!("  [plan] Incorporating existing GRILL.md decisions.");
+        return Some(content);
+    }
+    None
 }
 
 #[cfg(test)]
@@ -265,7 +295,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(spec.task, "Add JWT authentication");
-        assert_eq!(spec.out_path, PathBuf::from("artifacts/plan_add_jwt_authentication.md"));
+        assert_eq!(spec.out_name, "user:plan_add_jwt_authentication.md");
     }
 
     #[test]
@@ -274,7 +304,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(spec.task, "Refactor storage");
-        assert_eq!(spec.out_path, PathBuf::from("docs/plan.md"));
+        assert_eq!(spec.out_name, "docs/plan.md");
     }
 
     #[test]
@@ -283,7 +313,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(spec.task, "Fix memory leak");
-        assert_eq!(spec.out_path, PathBuf::from("custom_plan.md"));
+        assert_eq!(spec.out_name, "custom_plan.md");
     }
 
     #[test]

@@ -4,17 +4,18 @@
 //! - Surfaces ambiguities and questions assumptions.
 //! - Checks codebase first to avoid asking redundant questions.
 //! - Provides clear recommendations for each load-bearing decision.
-//! - Compiles decisions into `GRILL.md` for handoff to `/plan`.
+//! - Compiles decisions into a `user:grill_<topic>.md` artifact for handoff to `/plan`.
 
 use crate::api_client::NamiApiClient;
-use std::path::PathBuf;
+use adk_artifact::ArtifactService;
+use std::sync::Arc;
 
 /// Commands supported by the `/grill` CLI interface.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GrillCommand {
     Help,
-    Start { topic: String, out_path: PathBuf },
-    Done { out_path: Option<PathBuf> },
+    Start { topic: String, out_name: String },
+    Done { out_name: Option<String> },
     Status,
     Reset,
 }
@@ -24,7 +25,8 @@ pub enum GrillCommand {
 pub struct GrillSessionState {
     pub active: bool,
     pub topic: String,
-    pub out_path: PathBuf,
+    /// Artifact name the decisions are saved to (e.g. `user:grill_<slug>.md`).
+    pub out_name: String,
 }
 
 impl Default for GrillSessionState {
@@ -32,7 +34,7 @@ impl Default for GrillSessionState {
         Self {
             active: false,
             topic: String::new(),
-            out_path: PathBuf::from("artifacts/grill_untitled.md"),
+            out_name: "user:grill_untitled.md".to_string(),
         }
     }
 }
@@ -51,21 +53,21 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
         return Ok(GrillCommand::Reset);
     }
     if trimmed == "done" || trimmed == "finish" || trimmed == "save" {
-        return Ok(GrillCommand::Done { out_path: None });
+        return Ok(GrillCommand::Done { out_name: None });
     }
     if let Some(rest) = trimmed
         .strip_prefix("done ")
         .or_else(|| trimmed.strip_prefix("save "))
     {
         let rest = rest.trim();
-        let out_path = if let Some(p) = rest.strip_prefix("--out=") {
-            Some(PathBuf::from(p.trim().trim_matches('"')))
+        let out_name = if let Some(p) = rest.strip_prefix("--out=") {
+            Some(p.trim().trim_matches('"').to_string())
         } else if let Some(p) = rest.strip_prefix("--out ") {
-            Some(PathBuf::from(p.trim().trim_matches('"')))
+            Some(p.trim().trim_matches('"').to_string())
         } else {
-            Some(PathBuf::from(rest.trim_matches('"')))
+            Some(rest.trim_matches('"').to_string())
         };
-        return Ok(GrillCommand::Done { out_path });
+        return Ok(GrillCommand::Done { out_name });
     }
 
     let mut tokens = Vec::new();
@@ -109,7 +111,7 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
     }
 
     let mut topic_parts = Vec::new();
-    let mut custom_out_path = None;
+    let mut custom_out_name = None;
 
     let mut idx = 0;
     while idx < tokens.len() {
@@ -119,9 +121,9 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
             if idx >= tokens.len() {
                 anyhow::bail!("Missing value for --out");
             }
-            custom_out_path = Some(PathBuf::from(&tokens[idx]));
+            custom_out_name = Some(tokens[idx].clone());
         } else if let Some(val) = tok.strip_prefix("--out=") {
-            custom_out_path = Some(PathBuf::from(val));
+            custom_out_name = Some(val.to_string());
         } else if tok.starts_with('-') {
             anyhow::bail!("Unknown option: {}", tok);
         } else {
@@ -135,12 +137,9 @@ pub fn tokenize_grill_args(input: &str) -> anyhow::Result<GrillCommand> {
     }
 
     let topic = topic_parts.join(" ");
-    let out_path = custom_out_path.unwrap_or_else(|| crate::artifact::default_grill_path(&topic));
+    let out_name = custom_out_name.unwrap_or_else(|| crate::artifact::default_grill_name(&topic));
 
-    Ok(GrillCommand::Start {
-        topic,
-        out_path,
-    })
+    Ok(GrillCommand::Start { topic, out_name })
 }
 
 /// Constructs the opening prompt for a grilling interview.
@@ -225,12 +224,12 @@ pub fn clean_grill_markdown(raw: &str) -> String {
 pub async fn start_grill(
     client: &mut NamiApiClient,
     topic: &str,
-    out_path: PathBuf,
+    out_name: String,
 ) -> anyhow::Result<GrillSessionState> {
     println!();
     println!("  [grill] Starting Grilling Interview");
     println!("  Topic:     {}", topic);
-    println!("  Output:    {}", out_path.display());
+    println!("  Output:    {}", out_name);
     println!();
 
     // Start fresh session for the interview
@@ -252,28 +251,32 @@ pub async fn start_grill(
     Ok(GrillSessionState {
         active: true,
         topic: topic.to_string(),
-        out_path,
+        out_name,
     })
 }
 
-/// Finishes the grilling interview and writes the summary to disk.
+/// Finishes the grilling interview and saves the summary through `adk-artifact`.
 pub async fn finish_grill(
     client: &mut NamiApiClient,
     session: &mut GrillSessionState,
-    custom_out: Option<PathBuf>,
+    custom_out: Option<String>,
+    artifacts: &Option<Arc<dyn ArtifactService>>,
 ) -> anyhow::Result<()> {
     if !session.active {
         println!("⚠️  [grill] No active grilling session. Start one with: /grill \"<topic>\"\n");
         return Ok(());
     }
 
-    let out_path = custom_out.unwrap_or_else(|| session.out_path.clone());
+    let Some(service) = artifacts else {
+        eprintln!("⚠️  [grill] Artifact store is not configured — cannot save decisions.\n");
+        session.active = false;
+        return Ok(());
+    };
+
+    let out_name = custom_out.unwrap_or_else(|| session.out_name.clone());
 
     println!();
-    println!(
-        "  [grill] Synthesizing Decisions into {}",
-        out_path.display()
-    );
+    println!("  [grill] Synthesizing Decisions into {}", out_name);
     println!();
 
     let prompt = build_grill_summary_prompt(&session.topic);
@@ -291,25 +294,17 @@ pub async fn finish_grill(
 
     let cleaned = clean_grill_markdown(&answer);
     if !cleaned.is_empty() {
-        if let Some(parent) = out_path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            tokio::fs::create_dir_all(parent).await.ok();
-        }
-        match tokio::fs::write(&out_path, &cleaned).await {
-            Ok(_) => {
-                println!("📄 [grill] Decisions saved to: {}", out_path.display());
+        let scope = crate::artifact::ArtifactScope::from_client(client);
+        match crate::artifact::save_text(service.as_ref(), &scope, &out_name, &cleaned).await {
+            Ok(version) => {
+                println!("📄 [grill] Decisions saved as artifact `{out_name}` (version {version})");
                 println!(
                     "👉 Next step: Run `/plan \"{}\"` to generate an implementation plan!\n",
                     session.topic
                 );
             }
             Err(e) => {
-                eprintln!(
-                    "⚠️  [grill] Could not write {}: {}\n",
-                    out_path.display(),
-                    e
-                );
+                eprintln!("⚠️  [grill] Could not save `{out_name}`: {e}\n");
             }
         }
     }
@@ -329,7 +324,7 @@ mod tests {
             cmd,
             GrillCommand::Start {
                 topic: "Add rate limiting".into(),
-                out_path: PathBuf::from("GRILL_SPEC.md"),
+                out_name: "GRILL_SPEC.md".into(),
             }
         );
 
@@ -338,7 +333,7 @@ mod tests {
             default_cmd,
             GrillCommand::Start {
                 topic: "Add rate limiting".into(),
-                out_path: PathBuf::from("artifacts/grill_add_rate_limiting.md"),
+                out_name: "user:grill_add_rate_limiting.md".into(),
             }
         );
     }
@@ -347,12 +342,12 @@ mod tests {
     fn test_tokenize_grill_args_done() {
         assert_eq!(
             tokenize_grill_args("done").unwrap(),
-            GrillCommand::Done { out_path: None }
+            GrillCommand::Done { out_name: None }
         );
         assert_eq!(
             tokenize_grill_args("done --out custom.md").unwrap(),
             GrillCommand::Done {
-                out_path: Some(PathBuf::from("custom.md")),
+                out_name: Some("custom.md".into()),
             }
         );
     }
