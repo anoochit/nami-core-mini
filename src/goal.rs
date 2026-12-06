@@ -465,7 +465,7 @@ pub async fn run_ralph_loop(client: &mut NamiApiClient, spec: GoalSpec) -> anyho
     tokio::select! {
         res = run_ralph_loop_inner(client, spec) => res,
         _ = tokio::signal::ctrl_c() => {
-            println!("\n\n[ralph] Interrupted (Ctrl-C). Stopping loop. Workspace changes preserved.\n");
+            println!("\n\nInterrupted (Ctrl-C). Stopping loop. Workspace changes preserved.\n");
             let _ = client.new_session().await;
             Ok(())
         }
@@ -474,7 +474,7 @@ pub async fn run_ralph_loop(client: &mut NamiApiClient, spec: GoalSpec) -> anyho
 
 async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> anyhow::Result<()> {
     println!();
-    println!("  [ralph] Starting Ralph Wiggum Autonomous Loop");
+    println!("  Starting Ralph Wiggum Autonomous Loop");
     println!("  Goal:          {}", spec.goal);
     match &spec.until {
         UntilMode::Command(cmd) => println!("  Verification:  Shell Command -> `{}`", cmd),
@@ -498,7 +498,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
     for iteration in 1..=spec.max_iterations {
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         println!(
-            "  [ralph] Iteration {}/{} (Fresh Context)",
+            "  Iteration {}/{} (Fresh Context)",
             iteration, spec.max_iterations
         );
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -531,7 +531,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
         // 4. Verify completion condition
         match &spec.until {
             UntilMode::Command(cmd) => {
-                println!("[ralph] Running verification check: `{}`...", cmd);
+                println!("Running verification check: `{}`...", cmd);
                 let outcome = run_command_check(cmd, 120).await;
                 if outcome.passed {
                     println!(
@@ -539,7 +539,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
                         iteration, spec.max_iterations
                     );
                     println!(
-                        "\n🎉 [ralph] Goal completed successfully in {} iteration(s)!\n",
+                        "\n🎉 Goal completed successfully in {} iteration(s)!\n",
                         iteration
                     );
                     completed = true;
@@ -577,7 +577,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
                 if passed {
                     println!("  [evaluator] {}", explanation);
                     println!(
-                        "\n🎉 [ralph] Goal completed and verified in {} iteration(s)!\n",
+                        "\n🎉 Goal completed and verified in {} iteration(s)!\n",
                         iteration
                     );
                     completed = true;
@@ -593,14 +593,14 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
             UntilMode::None => {
                 if promise_found {
                     println!(
-                        "\n🎉 [ralph] Goal completed (promise tag fulfilled) in {} iteration(s)!\n",
+                        "\n🎉 Goal completed (promise tag fulfilled) in {} iteration(s)!\n",
                         iteration
                     );
                     completed = true;
                     break;
                 } else {
                     println!(
-                        "  [ralph] No completion promise detected. Advancing to next iteration."
+                        "  No completion promise detected. Advancing to next iteration."
                     );
                     previous_feedback = Some(format!(
                         "You did not output the completion promise tag `<promise>{}</promise>`. Continue working until the goal is completely finished.",
@@ -613,7 +613,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
 
     if !completed {
         println!(
-            "\n⚠️  [ralph] Reached maximum iterations ({}) without satisfying completion condition.",
+            "\n⚠️  Reached maximum iterations ({}) without satisfying completion condition.",
             spec.max_iterations
         );
         println!(

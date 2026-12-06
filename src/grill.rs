@@ -227,7 +227,7 @@ pub async fn start_grill(
     out_name: String,
 ) -> anyhow::Result<GrillSessionState> {
     println!();
-    println!("  [grill] Starting Grilling Interview");
+    println!("  Starting Grilling Interview");
     println!("  Topic:     {}", topic);
     println!("  Output:    {}", out_name);
     println!();
@@ -261,12 +261,12 @@ pub async fn finish_grill(
     artifacts: &Option<Arc<dyn ArtifactService>>,
 ) -> anyhow::Result<()> {
     if !session.active {
-        println!("⚠️  [grill] No active grilling session. Start one with: /grill \"<topic>\"\n");
+        println!("⚠️  No active grilling session. Start one with: /grill \"<topic>\"\n");
         return Ok(());
     }
 
     let Some(service) = artifacts else {
-        eprintln!("⚠️  [grill] Artifact store is not configured — cannot save decisions.\n");
+        eprintln!("⚠️  Artifact store is not configured — cannot save decisions.\n");
         session.active = false;
         return Ok(());
     };
@@ -274,7 +274,7 @@ pub async fn finish_grill(
     let out_name = custom_out.unwrap_or_else(|| session.out_name.clone());
 
     println!();
-    println!("  [grill] Synthesizing Decisions into {}", out_name);
+    println!("  Synthesizing Decisions into {}", out_name);
     println!();
 
     let prompt = build_grill_summary_prompt(&session.topic);
@@ -293,14 +293,14 @@ pub async fn finish_grill(
         let scope = crate::artifact::ArtifactScope::from_client(client);
         match crate::artifact::save_text(service.as_ref(), &scope, &out_name, &cleaned).await {
             Ok(version) => {
-                println!("📄 [grill] Decisions saved as artifact `{out_name}` (version {version})");
+                println!("📄 Decisions saved as artifact `{out_name}` (version {version})");
                 println!(
                     "👉 Next step: Run `/plan \"{}\"` to generate an implementation plan!\n",
                     session.topic
                 );
             }
             Err(e) => {
-                eprintln!("⚠️  [grill] Could not save `{out_name}`: {e}\n");
+                eprintln!("⚠️  Could not save `{out_name}`: {e}\n");
             }
         }
     }

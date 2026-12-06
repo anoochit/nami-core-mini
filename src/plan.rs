@@ -187,7 +187,7 @@ pub async fn run_plan(
     tokio::select! {
         res = run_plan_inner(client, spec, artifacts) => res,
         _ = tokio::signal::ctrl_c() => {
-            println!("\n\n[plan] Interrupted (Ctrl-C). Returning to chat.\n");
+            println!("\n\nInterrupted (Ctrl-C). Returning to chat.\n");
             let _ = client.new_session().await;
             Ok(())
         }
@@ -200,7 +200,7 @@ async fn run_plan_inner(
     artifacts: &Option<Arc<dyn ArtifactService>>,
 ) -> anyhow::Result<()> {
     println!();
-    println!("  [plan] Generating Implementation Plan");
+    println!("  Generating Implementation Plan");
     println!("  Task:     {}", spec.task);
     println!("  Output:   {}", spec.out_name);
     println!();
@@ -226,7 +226,7 @@ async fn run_plan_inner(
     if !cleaned.is_empty() {
         match artifacts {
             None => {
-                eprintln!("⚠️  [plan] Artifact store is not configured — plan not saved.\n");
+                eprintln!("⚠️  Artifact store is not configured — plan not saved.\n");
             }
             Some(service) => {
                 let scope = crate::artifact::ArtifactScope::from_client(client);
@@ -234,11 +234,11 @@ async fn run_plan_inner(
                     .await
                 {
                     Ok(version) => println!(
-                        "📄 [plan] Implementation plan saved as artifact `{}` (version {version})\n",
+                        "📄 Implementation plan saved as artifact `{}` (version {version})\n",
                         spec.out_name
                     ),
                     Err(e) => {
-                        eprintln!("⚠️  [plan] Could not save `{}`: {e}\n", spec.out_name);
+                        eprintln!("⚠️  Could not save `{}`: {e}\n", spec.out_name);
                     }
                 }
             }
@@ -263,7 +263,7 @@ async fn load_grill_context(
         if let Ok(content) =
             crate::artifact::load_text(service.as_ref(), &scope, &grill_name, None).await
         {
-            println!("  [plan] Incorporating decisions from artifact `{grill_name}`.");
+            println!("  Incorporating decisions from artifact `{grill_name}`.");
             return Some(content);
         }
     }
@@ -274,13 +274,13 @@ async fn load_grill_context(
     ));
     if let Ok(content) = tokio::fs::read_to_string(&legacy).await {
         println!(
-            "  [plan] Incorporating decisions from {}.",
+            "  Incorporating decisions from {}.",
             legacy.display()
         );
         return Some(content);
     }
     if let Ok(content) = tokio::fs::read_to_string("GRILL.md").await {
-        println!("  [plan] Incorporating existing GRILL.md decisions.");
+        println!("  Incorporating existing GRILL.md decisions.");
         return Some(content);
     }
     None
