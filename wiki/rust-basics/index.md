@@ -8,3 +8,4 @@ Welcome to the basic Rust programming language wiki index.
 - [04 Control Flow and Functions](04_control_flow_and_functions.md) — Functions, expressions vs statements, if/else, and loops.
 - [05 Structs, Enums, and Pattern Matching](05_structs_and_enums.md) — Structs, methods, enums, Option/Result, match, and if let.
 - [06 Modules, Packages, and Dependencies](06_modules_and_cargo.md) — Crates, module privacy with pub, use imports, and Cargo.toml.
+- [07 Social Media Posts](07_social_media_posts.md) — Facebook image post series introducing Rust language concepts.
