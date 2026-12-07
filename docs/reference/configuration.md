@@ -54,14 +54,15 @@ Every required key in one file. This is the smallest `nami.json` that starts:
 
 ### Validation
 
-`validate()` currently checks one value: `temperature` outside `0.0`–`2.0` aborts startup with
-
-```text
-temperature <value> in nami.json is out of range; use a value from 0.0 to 2.0
-```
-
-The check exists because the provider would otherwise reject the value on every request, costing one
-failed turn per message instead of one error at startup.
+`validate()` checks:
+1. `temperature`: outside `0.0`–`2.0` aborts startup with:
+   ```text
+   temperature <value> in nami.json is out of range; use a value from 0.0 to 2.0
+   ```
+2. `provider` in `agents`: any sub-agent specifying a `provider` override must use a supported backend (`google`, `openai`, `anthropic`, `ollama`, `openrouter`), otherwise startup aborts with:
+   ```text
+   unsupported provider '<val>' for agent '<name>'; supported: google, openai, anthropic, ollama, openrouter
+   ```
 
 ---
 
@@ -238,6 +239,7 @@ A `"disabled": true` entry is parsed but never connected. See
     "description": "Deep web research and filesystem specialist",
     "instruction": "You are a research specialist. ...",
     "tools": ["search", "web_fetch", "devtools", "wiki"],
+    "provider": "google",
     "model": "gemini-3.5-flash",
     "disabled": false
   }
@@ -250,6 +252,7 @@ A `"disabled": true` entry is parsed but never connected. See
 | `description` | no | `name` | Shown in the transfer enum and root guidance. |
 | `instruction` | yes | — | Sub-agent system instruction. |
 | `tools` | no | `[]` | Built-in toolsets assigned to this sub-agent. |
+| `provider` | no | root provider | Per-agent provider override (`google`, `openai`, `anthropic`, `ollama`, `openrouter`). |
 | `model` | no | root model | Per-agent model override. |
 | `disabled` | no | `false` | Skips registration while keeping the entry in the file. |
 

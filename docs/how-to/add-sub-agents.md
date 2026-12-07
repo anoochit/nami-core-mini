@@ -16,6 +16,7 @@ capability statement, because that text is the routing signal.
   "description": "Writes and reviews SQL migrations, schemas, and query plans",
   "instruction": "You are a database specialist. Inspect the schema and existing migrations first, then produce minimal, reversible SQL changes. For long migration sets, save the full script to artifacts/migration_<topic>.md and return only a summary and the artifact path. Respond strictly in plain text without any markdown text formatting.",
   "tools": ["devtools", "wiki"],
+  "provider": "google",
   "model": "gemini-3.5-flash",
   "disabled": false
 }
@@ -27,6 +28,7 @@ capability statement, because that text is the routing signal.
 | `instruction` | yes | The sub-agent's system instruction — its whole persona. |
 | `description` | no | Defaults to `name`; shown in the transfer enum and the root's delegation guidance. |
 | `tools` | no | Allowlist of built-in toolsets; empty means no tools. |
+| `provider` | no | Inherits the root provider when omitted; supports `google`, `openai`, `anthropic`, `ollama`, `openrouter`. |
 | `model` | no | Inherits the root model when omitted. |
 | `disabled` | no | Set `true` to park an agent without deleting it. |
 

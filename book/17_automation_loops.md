@@ -253,12 +253,13 @@ restores a fresh session so you return cleanly to the `>` prompt in chat.
   🎉 [ralph] Goal completed successfully in 2 iteration(s)!
 ```
 
-Separation of concerns across the three commands makes autonomous coding predictable:
+Separation of concerns across the automation loop makes autonomous engineering predictable:
 
 - `/grill` ensures we build the right thing.
 - `/plan` ensures we build it in the right order.
-- `/goal` ensures we don't stop until it actually works.
-- `/artifact promote` ensures what we learned is remembered permanently.
+- `/goal` ensures we don't stop until it actually works (and captures procedural lessons via `--skill`).
+- `/swarm` ensures peer specialists audit and test changes through review feedback gates before delivery.
+- `/artifact promote` ensures what we learned is remembered permanently in `wiki/`.
 
 ---
 

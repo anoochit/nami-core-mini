@@ -132,6 +132,34 @@ group is just more JSON (see [add-sub-agents.md](../how-to/add-sub-agents.md)).
 - **Media timeouts** — a specialist holding media tools gets `media.timeout_secs + 60` so a
   multi-minute video render is not killed by the 300-second default tool timeout.
 
+## Heterogeneous model routing
+
+Sub-agents are not restricted to the root model or root provider. In `nami.json`, any specialist can specify its own `provider` and `model`:
+
+```json
+{
+  "name": "summarizer",
+  "instruction": "Summarize diffs and text quickly.",
+  "provider": "ollama",
+  "model": "qwen2.5:7b"
+}
+```
+
+This unlocks heterogeneous architectures:
+- High-frequency, low-latency utility tasks (formatting, quick summarization) can run locally on lightweight Ollama models without external API cost or latency.
+- Deep architectural planning, code review, and multimodal asset generation remain routed to high-capability Gemini or Claude models.
+- If a local provider (e.g. Ollama daemon) is offline when Nami starts, Nami logs a warning and gracefully falls back to the root model.
+
+## Autonomous multi-agent swarms (`/swarm`)
+
+While `transfer_to_agent` handles hierarchical root-to-specialist delegation, complex software engineering tasks benefit from peer-to-peer collaboration where specialists review each other's work before presenting results to the human orchestrator.
+
+The `/swarm` engine (`src/swarm.rs`) orchestrates sequential and iterative specialist pipelines:
+- Pipeline stages: e.g. `coder` ➔ `reviewer` ➔ `tester`
+- Fresh context per stage: each specialist runs in a clean session to prevent context rot.
+- Review iteration gates: when `reviewer` finds defects or risks, it outputs `<revision>comments</revision>`. The swarm routes the critique back to `coder` up to `--max-rounds` times before advancing.
+- Final test verification: once approved with `<approved>`, the deliverable advances to `tester` for test execution.
+
 ## Related reading
 
 - [add-sub-agents.md](../how-to/add-sub-agents.md)

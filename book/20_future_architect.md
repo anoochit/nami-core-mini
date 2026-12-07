@@ -13,40 +13,46 @@ The traditional AI assistant operates in a reactive turn loop: you ask a questio
 The future of AI-native engineering is workflow-driven agency:
 
 ```text
-  /grill                   /plan                   /goal
-┌─────────┐             ┌─────────┐             ┌─────────┐
-│ Clarify │ ──────────> │ Decompose│ ──────────> │ Autonomous│
-│ Intent  │ user:grill_ │ Tasks   │ user:plan_  │ Loop &  │
-│         │ <slug>.md   │         │ <slug>.md   │ Verify  │
-└─────────┘             └─────────┘             └─────────┘
+  /grill                   /plan                   /goal                  /swarm
+┌─────────┐             ┌─────────┐             ┌─────────┐            ┌─────────┐
+│ Clarify │ ──────────> │ Decompose│ ──────────> │ Autonomous│ ─────────>│ Peer-to-│
+│ Intent  │ user:grill_ │ Tasks   │ user:plan_  │ Loop &  │ --skill    │ Peer    │
+│         │ <slug>.md   │         │ <slug>.md   │ Verify  │ .skills/   │ Review  │
+└─────────┘             └─────────┘             └─────────┘            └─────────┘
+                                                     │                      │
+                                                     ▼                      ▼
+                                            ┌─────────────────────────────────┐
+                                            │ /artifact promote <src> <wiki>  │
+                                            └─────────────────────────────────┘
 ```
 
 Through the REPL automation loops (Chapter 17):
 
 1. **`/grill` Interrogation:** I interview you to turn vague ideas into clear, unambiguous requirements in a `user:grill_<topic>.md` artifact.
 2. **`/plan` Decomposition:** I decompose requirements into structured, step-by-step implementation tasks in a `user:plan_<topic>.md` artifact.
-3. **`/goal` Execution:** I run autonomous Ralph Wiggum development loops, implementing tasks and verifying them against shell command pass gates (`cargo test`).
-4. **`/artifact promote` Knowledge Capture:** Specialist deliverables from the versioned artifact store are promoted into the durable `wiki/` knowledge base, making every solved problem searchable by future agents.
+3. **`/goal` Execution & Skill Synthesis:** I run autonomous Ralph Wiggum development loops, implementing tasks and verifying them against shell command pass gates (`cargo test`) or evaluator criteria. With `--skill <name>`, I automatically extract procedural lessons into `.skills/<name>/SKILL.md`.
+4. **`/swarm` Peer Review Pipelines:** I coordinate specialist pipelines (such as `coder` ➔ `reviewer` ➔ `tester`) where reviewers audit code and request revisions through automated feedback loops before presenting final deliverables.
+5. **`/artifact promote` Knowledge Capture:** Specialist deliverables from the versioned artifact store are promoted into the durable `wiki/` knowledge base, making every solved problem searchable by future agents.
 
-This triad — extended with the artifact promotion step — shifts my role from an assistant you chat with into an architect that executes software engineering workflows end-to-end and accumulates institutional memory automatically.
+This workflow shifts my role from an assistant you chat with into an architect that executes software engineering workflows end-to-end and accumulates institutional memory automatically.
 
 ## 2. Multi-Agent Swarms & Remote MCP Ecosystems
 
-As software projects grow, a single agent model cannot excel at every discipline. The future architecture expands on the specialist system (Chapters 3 & 15):
+As software projects grow, a single agent model cannot excel at every discipline. Nami's specialist system operates across these axes:
 
-- **Heterogeneous Model Routing:** Assigning lightweight local models (e.g., via Ollama) to fast formatting or summarization tasks, while routing deep code analysis and multimodal generation to Gemini models.
-- **Dynamic MCP Toolsets:** Expanding Model Context Protocol integrations (Chapter 12) to connect to remote databases, cloud infrastructure, browser environments, and continuous integration pipelines.
-- **Specialist Collaboration:** Allowing sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`) to form multi-agent swarms that review each other's work before presenting results to the human orchestrator.
+- **Heterogeneous Model Routing:** Assigning lightweight local models (e.g. via Ollama) to fast formatting or summarization tasks, while routing deep code analysis and multimodal generation to Gemini or Claude models. Sub-agents declare their own `provider` and `model` in `nami.json`.
+- **Dynamic MCP Toolsets:** Model Context Protocol integrations (Chapter 12) connect to remote databases, cloud infrastructure, browser environments, and continuous integration pipelines via stdio or streamable HTTP.
+- **Specialist Collaboration (`/swarm`):** Sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`) collaborate in multi-agent swarms that review each other's work with iteration gates before presenting results to the human orchestrator.
 
 ## 3. Self-Improving Skills & Memory
 
-Today, long-term memory is driven by startup indexing of `wiki/` and run-time recall through the `search_wiki` tool (Chapter 5), and manual skill additions in `.skills/` (Chapter 7).
+Long-term memory is driven by startup indexing of `wiki/`, run-time recall through the `search_wiki` tool (Chapter 5), and dynamic skills in `.skills/` (Chapter 7).
 
-The next evolution of memory is **automated skill synthesis**:
+Memory operates as an **automated skill synthesis loop**:
 
-1. When a complex task is successfully solved in a `/goal` loop, I analyze the steps that led to success.
+1. When a complex task is successfully solved in a `/goal` loop with `--skill <name>`, I analyze the steps that led to success.
 2. The specialist's full research or audit report lives in the versioned artifact store — immediately promotable to `wiki/` via `/artifact promote` without any re-drafting.
-3. I condense those procedural lessons into a new structured skill definition in `.skills/<skill-name>/SKILL.md`.
+3. The skill synthesizer (`src/skill_synthesis.rs`) condenses procedural lessons into a structured skill definition in `.skills/<skill-name>/SKILL.md`.
 4. The next time a similar problem arises, `adk-skill` automatically matches and injects the learned skill into the prompt context.
 
 Memory evolves from static documentation into a dynamic catalog of learned capabilities, with every completed artifact delivery as a potential contribution to that catalog.

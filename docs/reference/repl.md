@@ -28,7 +28,8 @@ Dispatch order is fixed: empty line → exit → `/new` → `/session` → `/sta
 | `/skills` | ignored | Lists skills auto-loaded from `.skills/` (and `.claude/skills/`), one per line: name, description (70 chars), tags. |
 | `/grill` | see below | Architectural requirements interview. |
 | `/plan` | see below | Implementation plan generator. |
-| `/goal` | see below | Autonomous Ralph Wiggum loop. |
+| `/goal` | see below | Autonomous Ralph Wiggum loop (with optional `--skill` automated synthesis). |
+| `/swarm` | see below | Autonomous peer-to-peer multi-agent pipeline with review feedback loops. |
 | `/artifact` | see below | Artifact list/view/versions/promote/clean. |
 
 Any other input starting with `/` is rejected with
@@ -66,7 +67,7 @@ The interview state persists across turns and is cleared by `/new`.
 ## `/goal` — autonomous loop
 
 ```text
-/goal "<text>" [--until "<cmd|criteria>"] [--max-iters N] [--promise TAG]
+/goal "<text>" [--until "<cmd|criteria>"] [--max-iters N] [--promise TAG] [--skill NAME]
 ```
 
 | Option | Default | Meaning |
@@ -75,10 +76,25 @@ The interview state persists across turns and is cleared by `/new`.
 | `--until "<criteria>"` | — | Natural-language acceptance criteria, e.g. `has 5 lines`. |
 | `--max-iters <N>` | `10` | Maximum loop iterations. |
 | `--promise <TAG>` | `DONE` | Completion tag — the loop ends when the model emits `<promise>DONE</promise>`. |
+| `--skill <name>` | — | On successful completion, automatically synthesizes procedural lessons into `.skills/<name>/SKILL.md` for immediate `adk-skill` reuse. |
 
 The `--until` target mode is automatically detected:
 - Explicit prefixes: `cmd:<command>` forces shell command execution; `eval:<criteria>` or `text:<criteria>` forces LLM evaluator inspection.
 - Auto-detection: treated as a shell command if it contains operators (`|`, `&&`, `||`, `>`, `<`, `$()`, `` ` ``), path prefixes (`./`, `../`, `/`, drive letters), or starts with known tools (`cargo`, `npm`, `pnpm`, `yarn`, `bun`, `python`, `pytest`, `git`, `test`, `grep`, `cat`, `ls`, etc.); otherwise treated as natural-language criteria.
+
+## `/swarm` — autonomous peer-to-peer swarm pipeline
+
+```text
+/swarm "<task>" [--pipeline a,b,c] [--max-rounds N]
+/swarm --help
+```
+
+| Option | Default | Meaning |
+| ------ | ------- | ------- |
+| `--pipeline <a,b,...>` | `coder,reviewer,tester` | Ordered sequence of specialist sub-agents to execute in pipeline. |
+| `--max-rounds <N>` | `3` | Maximum review and revision feedback loops between reviewer and producer before completion. |
+
+When a reviewer specialist identifies issues, it emits `<revision>feedback</revision>` or `<reject>feedback</reject>`. The swarm automatically cycles back to the start of the pipeline with the peer review feedback injected into the prompt. Once approved (`<approved>`), the pipeline proceeds to subsequent stages (such as `tester`).
 
 ## `/artifact` — deliverable management
 

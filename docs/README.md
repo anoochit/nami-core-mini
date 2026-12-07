@@ -37,6 +37,8 @@ Task-oriented recipes. Each one solves a single problem.
 - [Use artifacts](how-to/use-artifacts.md) — list, view, promote, and clean sub-agent deliverables.
 - [Run Nami as a service](how-to/run-as-a-service.md) — `serve`, ports, attaching clients,
   background runs and cron.
+- [Run swarm pipelines & synthesize skills](how-to/run-swarm-pipelines.md) — multi-agent peer review
+  pipelines (`/swarm`) and automated skill generation (`/goal --skill`).
 - [Troubleshoot](how-to/troubleshoot.md) — the failures you are most likely to hit, and their fixes.
 
 ## Reference
