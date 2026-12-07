@@ -123,7 +123,9 @@ for tool in &spec.tools {
         AgentTool::Datetime => sub_builder.tool(create_datetime_tool()),
         AgentTool::Weather => sub_builder.tool(create_weather_tool()),
         AgentTool::Wiki => sub_builder.tool(create_wiki_search_tool(Arc::clone(&memory_service))),
-        AgentTool::Artifacts => sub_builder.tool(Arc::new(LoadArtifactsTool::new())),
+        AgentTool::Artifacts => sub_builder
+            .tool(Arc::new(LoadArtifactsTool::new()))
+            .tool(create_save_artifact_tool()),
         AgentTool::Media => { /* image, tts, music, video, assemble — Chapter 11 */ }
     };
 }

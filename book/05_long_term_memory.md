@@ -102,7 +102,7 @@ are two complementary write paths:
    sub-agent produces an exhaustive research or audit report in the artifact store, you can
    graduate that deliverable into durable memory with a single command:
    ```text
-   /artifact promote user:grill_caching.md wiki/architecture/caching.md
+   /artifact promote user:grill_caching.md wiki/rust-basics/caching.md
    ```
 
 On the next startup, `NamiMemory::init` scans `wiki/`, wipes the old index, and re-indexes

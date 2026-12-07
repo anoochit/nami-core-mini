@@ -121,29 +121,31 @@ If you pass `--url http://127.0.0.1:8080`, `chat` and `ask` skip starting an in-
 
 The benefit of this plumbing is absolute consistency: there is exactly one code path that executes an agent turn, regardless of how the request entered the system. The Web UI and the CLI REPL are identical consumers of the SSE stream.
 
-One sharp edge to note: `nami version` (and `--version`) prints the `version` field from `nami.json` (`0.1.1`), rather than the package version in `Cargo.toml` (`0.3.0`). My operational identity is driven by configuration (Chapter 3).
+One detail to note: `nami version` (and `--version`) prints the `version` field from `nami.json` (`0.3.0`), matching the package version in `Cargo.toml`. My operational identity is driven by configuration (Chapter 3).
 
-## 5. Anatomy: Fifteen Modules, Twenty-Nine Files
+## 5. Anatomy: Seventeen Modules, Thirty-Two Files
 
-The entire system in `src/` is composed of fifteen modules across twenty-nine `.rs` files:
+The entire system in `src/` is composed of seventeen modules across thirty-two `.rs` files:
 
 | Module | Its one job |
 | --- | --- |
-| `config` | Deserializes `nami.json` into `NamiConfig`, handles defaults, and validates rules (Ch. 2). |
+| `config` | Deserializes `nami.json` into `NamiConfig`, handles defaults, dynamic `.agents/` specialists, and validates rules (Ch. 2, 16). |
 | `agent` | Assembles root + specialist sub-agents, skills, and retry/reflection plugins (Ch. 3, 15–16). |
 | `server` | Configures Axum routes (`/api`, `/ui/`), background runs (`/api/runs`), cron jobs (`/api/cron`), health checks, and graceful shutdown. |
 | `api_client` | The SSE-speaking HTTP client that powers CLI interactions. |
-| `cli` | Interactive REPL, command parsing, and stream output rendering. |
+| `cli` | Interactive REPL, command parsing, stream output rendering, and slash commands. |
 | `memory` | Manages the SQLite store (`nami.db`) for sessions and indexes `wiki/` Markdown docs, recalled via `search_wiki` (Ch. 5). |
-| `artifact` | Versioned `FileArtifactService` storage and the `/artifact` REPL command (Ch. 15a). |
+| `artifact` | Versioned `FileArtifactService` storage and `/artifact` REPL commands (list, view, versions, export, promote, clean) (Ch. 15a). |
 | `compaction` | Triggers post-turn conversation history summarization (Ch. 14). |
 | `mcp` | Manages stdio subprocesses and remote HTTP MCP toolsets (Ch. 12). |
-| `tools` | Built-in function tools: datetime, weather, search, web fetch, filesystem (incl. `execute_command`), and wiki (Ch. 9–10). |
+| `tools` | Built-in function tools: datetime, weather, search, web fetch (with auto-spillover), filesystem (incl. `execute_command` with auto-spillover), wiki, and artifacts (`save_artifact`) (Ch. 9–10). |
 | `workspace` | Enforces path confinement through `WorkspaceGuard` (Ch. 18). |
 | `media` | Orchestrates image generation, TTS voiceover, music, video synthesis, and FFmpeg assembly (Ch. 11). |
 | `grill` | Interactive REPL command (`/grill`) to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact (Ch. 17). |
 | `plan` | Interactive REPL command (`/plan`) to decompose tasks into a `user:plan_<topic>.md` artifact (Ch. 17). |
 | `goal` | Interactive REPL command (`/goal`) executing autonomous loops with dual verification (Ch. 17). |
+| `skill_synthesis` | Procedural skill extraction and synthesis into `.skills/<name>/SKILL.md` from successful goal executions (Ch. 8, 17). |
+| `swarm` | Multi-agent peer-to-peer swarm pipeline orchestrator (`/swarm`) with review feedback loops (Ch. 15, 17). |
 
 There is no external `tests/` directory. Unit and integration tests live directly alongside the implementation files inside `#[cfg(test)]` modules. Chapter 2 details how these tests are structured.
 

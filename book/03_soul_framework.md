@@ -100,10 +100,10 @@ The shipped config defines fourteen identities — me plus thirteen specialists:
 | Name | The instruction's actual job | Tools |
 |------|------------------------------|-------|
 | `nami` (root) | Helpful assistant, plain text, orchestrator | Full set + MCP |
-| `researcher` | Gather from wiki + web + workspace, synthesise well-sourced, depth over speed | `search`, `web_fetch`, `devtools`, `wiki` |
+| `researcher` | Gather from wiki + web + workspace, synthesise well-sourced, depth over speed | `search`, `web_fetch`, `devtools`, `wiki`, `artifacts` |
 | `coder` | Read/write/edit/run, make minimal correct changes and explain them | `devtools` |
-| `reviewer` | Inspect for bugs, vulnerabilities, quality; give constructive feedback | `devtools` |
-| `tester` | Run tests, check coverage, enforce quality gates | `devtools` |
+| `reviewer` | Inspect for bugs, vulnerabilities, quality; save reports to artifacts | `devtools`, `artifacts` |
+| `tester` | Run tests, check coverage, enforce quality gates, save logs to artifacts | `devtools`, `artifacts` |
 | `media` | Run the multimodal pipeline, report artifact names, never bytes | `media` |
 
 The other eight are a book-production team this repository happens to ship — `project_overview`
@@ -123,14 +123,13 @@ Two things make this genuinely a *framework* rather than a pile of unrelated pro
 
 - **Each identity is scoped by its tools — though one boundary is thinner than it looks.**
   The media specialist cannot search the web: `media` is the only tool key in its entry, and
-  `researcher` is the specialist that pairs `search` with `wiki` and `web_fetch`. But the
-  reviewer *can* write files: `nami.json` grants it the same `["devtools"]` allowlist as the
-  coder, and `devtools` is read/write files plus bash (`AgentTool::Devtools` in
-  `src/config.rs`) with `read_only: false` in the shipped workspace. Grep `src/` for
-  `reviewer` and you find zero matches — nothing in the code singles it out. What keeps the
-  reviewer reviewing is its instruction, not a permission. Persona and capability are declared
-  in the same config entry, but for `coder`, `reviewer`, and `tester` the capability half is
-  identical, and the separation lives entirely in the prose.
+  `researcher` pairs `search`, `web_fetch`, `devtools`, and `wiki` with `artifacts`. The
+  reviewer and tester receive `devtools` and `artifacts` (`AgentTool::Artifacts` in
+  `src/config.rs`), letting them inspect code, run checks, and write structured reports via
+  `save_artifact`. Grep `src/` for `reviewer` and you find zero matches — nothing in the code
+  singles it out. What keeps the reviewer reviewing and the tester testing is its instruction
+  and discipline. Persona and capability are declared in the same config entry, and the role
+  separation lives cleanly in the prose.
 - **Instructions override nothing.** Each specialist's instruction is complete in itself; it
   does not inherit root's. The `coder` does not know it is part of a larger assistant — it
   knows it is a coding specialist.

@@ -23,7 +23,7 @@ One call, and everything else happens behind it.
 instruction file under `.skills/` in the directory I was started from*. Each directory
 becomes one skill, each `SKILL.md` becomes one document in a `SkillIndex`.
 
-This repository ships seven:
+This repository ships eight:
 
 ```
 .skills/
@@ -39,7 +39,9 @@ This repository ships seven:
 │   └── SKILL.md
 ├── book-promo-image-post/
 │   └── SKILL.md
-└── facebook-post-image/
+├── facebook-post-image/
+│   └── SKILL.md
+└── search-blog-post/
     └── SKILL.md
 ```
 

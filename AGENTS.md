@@ -64,7 +64,7 @@ cargo check
 # 2. Lint check (must pass with 0 warnings)
 cargo clippy
 
-# 3. Test suite execution (176 tests: 171 passed, 5 ignored)
+# 3. Test suite execution (179 tests: 174 passed, 5 ignored)
 cargo test
 
 # 4. Running Nami locally

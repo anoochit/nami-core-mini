@@ -74,7 +74,8 @@ clears grill state on `/new`, but the artifact itself remains listable.
 | ------ | --------- |
 | `/grill`, `/plan` | `save_text()` — `Part::text_part`, version auto-assigned |
 | Media tools | `ToolContext::artifacts()` with explicit `run-<id>-*` names (plus auto-export to `./media/` when enabled) |
-| Sub-agents | `save_artifact` tool when target is an artifact name; `write_file` when it is a workspace path |
+| Sub-agents / Root | `save_artifact` tool (`name`, `content`) directly saves text/markdown deliverables to `adk-artifact` |
+| Tools (`execute_command`, `web_fetch`, `google_search`) | Optional explicit `save_as_artifact`, plus auto-spillover when output exceeds thresholds (4KB for commands, 8KB for web fetch) |
 | `/artifact export` | `export_artifact()` — dumps artifact binary or text directly to disk (defaulting to `./media/<name>`) |
 | `/artifact promote` | `promote_artifact()` — elevates the latest version into `wiki/` for next-startup indexing |
 
@@ -95,7 +96,7 @@ There are no HTTP write endpoints — writes go through the runner (tools) or th
 ## Lifecycle summary
 
 ```text
-sub-agent / media tool / /grill / /plan
+sub-agent / media tool / save_artifact / tool auto-spillover / /grill / /plan
         │ save (v{n})
         ▼
   artifact store  ◄── load_artifacts / /artifact view / REST GET
@@ -103,11 +104,9 @@ sub-agent / media tool / /grill / /plan
         ├─► /artifact export <name> [dst] ──► standalone file on disk (./media/)
         │
         └─► /artifact promote <name> <wiki> ──► wiki/ (indexed next boot)
-```
-        │
-        │ /artifact promote (latest version)
-        ▼
-     wiki/*.md  ──restart──►  SQLite index  ──►  search_wiki
+                                                  │
+                                                  ▼
+                                            SQLite index ──► search_wiki
 ```
 
 Transient by default: `artifacts/` is git-ignored, `clean` removes every version of a name, and the

@@ -14,10 +14,10 @@ From `nami.json`:
 
 | Name | Description | Tools |
 |------|-------------|-------|
-| `researcher` | Deep web research and filesystem specialist | `search`, `web_fetch`, `devtools`, `wiki` |
+| `researcher` | Deep web research and filesystem specialist | `search`, `web_fetch`, `devtools`, `wiki`, `artifacts` |
 | `coder` | Coding and workspace specialist | `devtools` |
-| `reviewer` | Code review and security auditing specialist | `devtools` |
-| `tester` | Testing and quality assurance specialist | `devtools` |
+| `reviewer` | Code review and security auditing specialist | `devtools`, `artifacts` |
+| `tester` | Testing and quality assurance specialist | `devtools`, `artifacts` |
 | `media` | Multimedia generation specialist | `media` |
 
 Five core specialists, each with a `tools` allowlist (Chapter 9) and its own `instruction`

@@ -64,8 +64,12 @@ blob). The service guarantees:
    - Cross-session deliverables start with `user:` (e.g., `user:grill_<slug>.md` from `/grill`
      and `user:plan_<slug>.md` from `/plan`). They live under `user/` and remain visible even
      after `/new`.
-4. **Agent Injection:** The `load_artifacts` tool (`LoadArtifactsTool`) allows agents to inject
-   stored artifact content back into prompt turns without raw filesystem access.
+4. **Agent Tools (`save_artifact` & `load_artifacts`):** The `save_artifact` tool allows any agent
+   with `"artifacts"` (and root) to store full reports into `adk-artifact`. The `load_artifacts` tool
+   (`LoadArtifactsTool`) allows agents to inject stored artifact content back into prompt turns without raw filesystem access.
+5. **Auto-Spillover Protection:** Built-in tools like `execute_command` and `web_fetch` automatically
+   offload large payloads (> 4KB for shell outputs, > 8KB for fetched pages) directly into the artifact store
+   (`cmd_output_<timestamp>.log`, `web_fetch_<timestamp>.txt`), shielding the model context window from blowout.
 
 ---
 
@@ -124,8 +128,8 @@ a verified bug diagnosis — should not die with the session or sit forgotten in
 It can be promoted into the `wiki/` knowledge base:
 
 ```text
-> /artifact promote user:grill_add_rate_limiting.md wiki/architecture/rate_limiting.md
-Successfully promoted artifact `user:grill_add_rate_limiting.md` -> `wiki/architecture/rate_limiting.md`.
+> /artifact promote user:grill_add_rate_limiting.md wiki/rust-basics/rate_limiting.md
+Successfully promoted artifact `user:grill_add_rate_limiting.md` -> `wiki/rust-basics/rate_limiting.md`.
 ```
 
 What happens next:

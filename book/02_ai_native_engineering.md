@@ -103,7 +103,7 @@ can never drift from the roster that exists. One source of truth, generated pros
 
 ## 5. Three Altitudes of Tests
 
-`cargo test` runs 176 tests, 5 of them ignored (171 passed, 5 ignored); 26 of the 32 files in `src/` carry their
+`cargo test` runs 179 tests, 5 of them ignored (174 passed, 5 ignored); 27 of the 32 files in `src/` carry their
 own `#[cfg(test)]`. There is no `tests/` directory — a test lives in the file whose
 behaviour it pins.
 

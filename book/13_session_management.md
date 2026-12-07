@@ -68,9 +68,16 @@ In the REPL:
 | Command | Effect |
 |---------|--------|
 | `/new` | `POST /api/sessions`, switch to the fresh id — old context dropped |
-| `/session` | Print base URL, app name, session id |
+| `/session` | Print base URL, app name, session id, provider, model |
+| `/stats` | Print session token metrics (prompt, output, thinking, total) |
 | `/skills` | List auto-loaded skills (the same `load_skill_index` the agents run) |
-| `/help` | List commands |
+| `/grill` | Requirements interview compiled into a `user:grill_<topic>.md` artifact |
+| `/plan` | Task decomposition compiled into a `user:plan_<topic>.md` artifact |
+| `/goal` | Autonomous loop verified by shell check (with optional `--skill` synthesis) |
+| `/swarm` | Autonomous multi-agent pipeline with peer review feedback iteration gates |
+| `/agent` | Dynamic specialist agent management (`list`, `add`, `reload`) |
+| `/artifact` | Versioned deliverable management (`list`, `view`, `versions`, `export`, `promote`, `clean`) |
+| `/help` | List commands and configured custom shortcuts |
 | `exit`, `quit` | Shut the server down and leave |
 
 One constraint worth memorising: `appName` must equal the agent's name, which is `name` from
@@ -112,16 +119,18 @@ frames across chunk boundaries, ignore comments, join multi-line `data:` and des
 as an `adk_rust::Event`. Events then flow through `EventTextDeltas`, the same accumulator the
 old in-process REPL used, so rendering stayed byte-identical across the rewrite.
 
-What you see in `chat` is that rendering, sectioned:
+What you see in `chat` is that rendering, sectioned with standardized headers:
 
-```
-thinking:
+```text
+🤔 thinking:
 ...
-tool:
-google_search({"query":"..."})
-answer:
+🛠️ tool:
+🔧 google_search({"query":"..."})
+✅ google_search: ...
+💬 answer:
 ...
-thought 1.8s · tokens 1,240 (prompt 900 · output 160 · thinking 180)
+
+💭 thought 1.8s · tokens 1,240 (prompt 900 · output 160 · thinking 180)
 ```
 
 That trailing stats line is computed by `TurnTracker`, and it has an edge case worth

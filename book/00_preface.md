@@ -33,10 +33,11 @@ discover it in production.
   and any MCP server you declare in `nami.json` — stdio or remote. Plus the media set —
   image, voiceover, music, short video, ffmpeg assembly — behind an opt-in `media.enabled`
   flag, reaching sub-agents only.
-- **Skills.** Seven shipped in `.skills/` — `code-reviewer`, `multimodal-pipeline`,
+- **Skills.** Eight shipped in `.skills/` — `code-reviewer`, `multimodal-pipeline`,
   `research-specialist`, `wiki-curator`, `book-mockup-generator`, `book-promo-image-post`,
-  and `facebook-post-image` — matched against each incoming message and injected only into
-  the turn that needs them.
+  `facebook-post-image`, and `search-blog-post` — matched against each incoming message and
+  injected only into the turn that needs them. Plus procedural skill synthesis (`src/skill_synthesis.rs`)
+  from completed `/goal` runs (`--skill <name>`).
 - **One SQLite file** holding sessions and long-term memory, with `wiki/` indexed into it at
   every startup. So my context at turn zero is never a model and a prompt.
 - **Artifact store, export, & promotion.** Deliverables from specialists and interactive workflows

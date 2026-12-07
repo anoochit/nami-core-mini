@@ -68,8 +68,14 @@ The working directory goes through `validate_path(..., true)` — the same write
 check as `write_file`, so read-only mode disables the shell entirely rather than leaving
 it to the model to behave. When `save_as_artifact` is provided (e.g. `"build.log"`), the
 full stdout and stderr are preserved directly in the versioned artifact store, keeping
-thousands of lines of compiler output out of the prompt window. Two bounds come with it,
-both paid for by agents that hung in unattended runs:
+thousands of lines of compiler output out of the prompt window.
+
+Even if `save_as_artifact` is not explicitly requested, **auto-spillover** kicks in: when stdout or
+stderr exceeds 4,000 bytes and the artifact service is active, the complete log is automatically offloaded
+to a versioned artifact (`cmd_output_<timestamp>.log`), returning a truncated 1,000-character preview
+alongside the artifact key (`auto_saved_artifact`). This protects the prompt window from runaway compiler dumps.
+
+Two bounds come with it, both paid for by agents that hung in unattended runs:
 
 - **A 10-minute timeout** returns a structured `error` instead of the run stalling
   forever on a command waiting for input, such as a tool that launched a REPL.
@@ -137,7 +143,9 @@ Ok(json!({
 
 Serper's payload is enormous. Passing the raw JSON to the model would spend thousands of
 tokens on metadata nobody reads. Keeping `answerBox`, `knowledgeGraph`, and `organic` keeps
-the signal and drops the packaging.
+the signal and drops the packaging. An optional `save_as_artifact` parameter allows the caller
+to archive the raw JSON search payload directly to `adk-artifact` when deep citations or audit logs
+are required.
 
 ## 6. `web_fetch`
 
@@ -152,6 +160,8 @@ let client = reqwest::Client::builder()
 ```
 
 It strips HTML tags, `<script>` blocks, `<style>` sheets, and inline CSS formatting, returning clean plain text content. It accepts an optional `max_length` parameter (default 10,000, clamped between 100 and 50,000) and `raw_html` (default false). When `save_as_artifact` is set (e.g. `"scraped_docs.md"`), the complete extracted page is stored in `adk-artifact` and only a preview and metadata are returned, keeping long documentation pages affordable.
+
+Like `execute_command`, `web_fetch` features **automatic spillover protection**: if `save_as_artifact` is omitted but the extracted text exceeds 8,000 bytes, the tool automatically offloads the full content to an artifact (`web_fetch_<timestamp>.txt`) and returns a preview with the artifact name (`auto_saved_artifact`).
 
 ## 7. `search_wiki`
 

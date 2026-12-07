@@ -44,6 +44,7 @@ Execute a terminal command inside the workspace and return stdout, stderr, and t
 | `save_as_artifact` | string | no | Optional artifact name to save the full stdout/stderr log to (e.g. `build_output.log`) |
 
 Response: `{"success", "exit_code", "stdout", "stderr"}` (or `{"artifact", "version", "bytes", "stdout_preview"}` when `save_as_artifact` is set).
+**Auto-Spillover Protection:** If command output exceeds 4,000 bytes and an artifact store is active, Nami automatically offloads the complete output to an artifact (`cmd_output_<timestamp>.log`), truncates the stdout/stderr preview in the response, and returns `auto_saved_artifact` to protect the context window.
 Limits: 600-second timeout (the child is killed on expiry); Windows runs `cmd /C`, Unix runs
 `sh -c`; the workspace must be writable — read-only mode returns
 `File editing is disabled because the workspace is in Read-Only mode`.
@@ -69,9 +70,10 @@ Search Google through the Serper.dev API.
 | --------- | ---- | -------- | ------- |
 | `query` | string | yes | — |
 | `num` | integer | no | `5` (clamped to `1..=10`) |
+| `save_as_artifact` | string | no | Optional artifact name to save the complete search results payload to (e.g. `search_topic.json`) |
 
 Requires `SERPER_API_KEY`. Returns a deliberately trimmed payload: `query`, `answer_box`,
-`knowledge_graph`, `organic`.
+`knowledge_graph`, `organic`. When `save_as_artifact` is specified, the full search payload is saved to the versioned artifact store.
 
 ### `web_fetch` (`web_fetch`)
 
@@ -86,7 +88,8 @@ Fetch a page over HTTP(S) and convert HTML to plain text.
 
 Only `http://` and `https://` are accepted. Scripts and styles are stripped, block tags become line
 breaks, and long bodies end with `...[Truncated]`. When `save_as_artifact` is set, the full extracted
-content is written to the versioned artifact store and metadata plus a preview are returned. 15-second HTTP timeout.
+content is written to the versioned artifact store and metadata plus a preview are returned.
+**Auto-Spillover Protection:** When `save_as_artifact` is not explicitly set but fetched content exceeds 8,000 bytes, Nami automatically saves the complete page to `web_fetch_<timestamp>.txt`, truncates the return preview, and includes `auto_saved_artifact`. 15-second HTTP timeout.
 
 ## Knowledge & artifact tools
 
@@ -113,19 +116,11 @@ Save a text or Markdown deliverable as a versioned artifact in the artifact stor
 | `name` | string | yes | Artifact name (e.g. `research_topic.md`, `review_server.md`, `user:plan.md`) |
 | `content` | string | yes | Full text/Markdown content |
 
-Response: `{"success": true, "artifact": "<name>", "version": <version>, "bytes": <len>}`.
+Response: `{"success": true, "artifact": "<name>", "version": <version>, "bytes": <len>, "note": "..."}`.
 
 ### `load_artifacts` (`artifacts`, and always on the root agent)
 
 Load stored artifacts by name into working context.
-
-| Parameter | Type | Required |
-| --------- | ---- | -------- |
-| `artifact_names` | string array | yes |
-
-Text artifacts come back as `{"type": "text", "text"}`; binary artifacts as
-`{"type": "inline_data", "mime_type", "data_base64", "size_bytes"}`. Unknown names return
-`{"error": "Artifact not found"}` per entry.
 
 | Parameter | Type | Required |
 | --------- | ---- | -------- |

@@ -54,11 +54,15 @@ the model through `search_wiki`.
    - **Workspace DevTools:** sandboxed `read_file`, `glob`, `grep`, `write_file`, `edit_file`,
      `apply_patch`, and `bash`, plus `execute_command` — all governed by `WorkspaceGuard`, rooted at
      canonicalized `allowed_paths`, with a 600-second command timeout and kill-on-drop.
-   - **Web:** `google_search` (Serper) and `web_fetch` (HTML → plain text, 15 s timeout, bounded
-     output).
+   - **Web & Search:** `google_search` (Serper) and `web_fetch` (HTML → plain text, 15 s timeout, bounded
+     output) — both supporting optional `save_as_artifact` to store raw payloads.
+   - **Context Window Protection & Auto-Spillover:** Command execution and web fetching automatically
+     spill over large payloads (exceeding 4,000 bytes for `execute_command` and 8,000 bytes for `web_fetch`)
+     directly into versioned artifacts to preserve model context.
+   - **Artifact Tools:** dedicated `save_artifact` and `load_artifacts` tools for context-lean deliverable workflows.
    - **Local knowledge:** `search_wiki` queries the `wiki/` Markdown knowledge base indexed into
      SQLite — no API key, no network.
-   - **Utilities:** `get_datetime`, `get_weather_forecast`, `load_artifacts`.
+   - **Utilities:** `get_datetime`, `get_weather_forecast`.
    - **MCP:** stdio subprocess servers and remote streamable-HTTP endpoints (`src/mcp.rs`), with
      auto-restart supervision and `{server_id}__{tool}` name collision handling.
 
@@ -223,7 +227,7 @@ See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 ```bash
 cargo check      # fast compile check
 cargo clippy     # must pass with zero warnings
-cargo test       # 176 colocated tests (171 passed, 5 ignored) across the crate
+cargo test       # 179 colocated tests (174 passed, 5 ignored) across the crate
 ```
 
 Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,

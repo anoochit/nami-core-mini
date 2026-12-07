@@ -49,25 +49,23 @@ Nami writes the compiled decisions into an artifact: `user:grill_adr_sqlite_wal.
 Promote the artifact directly into the project's knowledge base:
 
 ```text
-> /artifact promote user:grill_adr_sqlite_wal.md wiki/architecture/adr_004_sqlite_wal_storage.md
+> /artifact promote user:grill_adr_sqlite_wal.md wiki/rust-basics/adr_004_sqlite_wal_storage.md
 ```
 
-Nami also updates the category index in `wiki/architecture/index.md` and the master index in `wiki/index.md`.
+Nami writes the file and can update the category index in `wiki/rust-basics/index.md`.
 
 ### The Wiki Directory Hierarchy:
 
 ```text
 wiki/
 ├── index.md                        # Master index of all categories
-├── architecture/
-│   ├── index.md                    # Category overview and page links
-│   └── adr_004_sqlite_wal_storage.md
 ├── rust-basics/
-│   ├── index.md
-│   └── error_handling.md
-└── operations/
+│   ├── index.md                    # Category overview and page links
+│   ├── adr_004_sqlite_wal_storage.md
+│   └── 01_getting_started.md ...
+└── stories/
     ├── index.md
-    └── deployment_guide.md
+    └── children-stories.md
 ```
 
 On the next startup, Nami indexes the new page into its SQLite database (`nami.db`), making it instantly searchable across all future sessions via `search_wiki` or the `/wiki` shortcut.

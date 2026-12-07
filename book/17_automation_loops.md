@@ -320,8 +320,8 @@ restores a fresh session so you return cleanly to the `>` prompt in chat.
 
 > /goal "implement rate limit middleware in src/server.rs" --until "cargo test rate_limit"
   [ralph] Iteration 1/10 (Fresh Context)
-  thinking: Creating test cases in tests/rate_limit.rs...
-  tool: write_file: tests/rate_limit.rs
+  thinking: Adding rate limiter tests inside src/server.rs #[cfg(test)] module...
+  tool: edit_file: src/server.rs
   [check 1/10] cargo test rate_limit -> exit 101 (failed)
 
   [ralph] Iteration 2/10 (Fresh Context with failure feedback)

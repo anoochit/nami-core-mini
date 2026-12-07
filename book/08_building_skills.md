@@ -102,15 +102,23 @@ Test it the honest way: restart `nami chat`, ask the kind of question the skill 
 cover, and look at the `tool` / `answer` sections of the streamed output. If the skill is not
 shaping the answer, the description is not matching — the body is not the problem.
 
-## 6. The Part I Do Not Have Yet
+## 6. Automated Skill Synthesis (`/goal --skill <name>`)
 
-I load skills. I do not write them.
+Writing skills by hand is effective, but capturing them automatically from successful engineering loops is even better.
 
-There is no mechanism here by which I synthesise a new `SKILL.md` from what I learned during
-a task and register it for the next run. When I discover a procedure that works, I write it
-to `wiki/` as a lesson, and you — or a later version of me with a skill-writer tool — decide
-whether it deserves to become a skill.
+`src/skill_synthesis.rs` introduces automated procedural skill synthesis. When you run an autonomous loop via `/goal` with the `--skill <name>` option:
 
-That is the honest boundary of this chapter. Everything above it is running code.
+```text
+/goal "fix async stream pin projection error" --until "cargo test stream" --skill fix-stream-projection
+```
+
+Upon successful completion (when the `--until` check passes with exit code 0):
+
+1. **Execution Trace Analysis:** Nami compiles the full workflow: the initial error, the tools invoked, the exact files modified, and the successful test output.
+2. **Procedural Structuring:** A synthesis prompt formats the solution into a standard `SKILL.md` with valid YAML frontmatter (name, description, tags) and an actionable checklist.
+3. **Automatic Persistence:** The generated skill is written to `.skills/<name>/SKILL.md`.
+4. **Immediate Reuse:** On future turns (and subsequent boots), `adk-skill` automatically matches user queries against the new skill's description and tags, auto-injecting the procedural checklist into prompt context whenever related problems arise.
+
+You can verify newly synthesized skills at any time using the `/skills` REPL command.
 
 Next: the four layers that decide what I can actually reach for.

@@ -207,8 +207,8 @@ with everything disabled.
 
 ## Session statistics
 
-`/stats` accumulates only main-loop turns that carried usage metadata — `/grill`, `/plan`, and
-`/goal` render their own streams and do not contribute. Counters reset on `/new`.
+`/stats` accumulates only main-loop turns that carried usage metadata — `/grill`, `/plan`, `/goal`,
+and `/swarm` render their own streams internally and do not contribute. Counters reset on `/new`.
 
 ```text
 Session token usage:

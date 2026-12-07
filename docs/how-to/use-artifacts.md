@@ -77,15 +77,19 @@ curl "http://127.0.0.1:8080/api/sessions/nami/user/<session_id>/artifacts/<artif
 The stock sub-agent instructions encode the pattern:
 
 ```text
-researcher → artifacts/research_<topic>.md   returns summary + path
-reviewer   → artifacts/review_<target>.md    returns verdict + path
-tester     → artifacts/test_<target>.md      returns status + path
-media      → run-<id>-<kind>-<n>.<ext>       returns names + metadata
+researcher → save_artifact("research_<topic>.md")   returns summary + path
+reviewer   → save_artifact("review_<target>.md")    returns verdict + path
+tester     → save_artifact("test_<target>.md")      returns status + path
+media      → run-<id>-<kind>-<n>.<ext>              returns names + metadata
 ```
 
-A specialist writes with `write_file` when the target is a workspace path, or through the artifact
-service when the target is an artifact name — the grilling and planning commands use
-`save_text()` from `src/artifact.rs`.
+A specialist writes with `save_artifact` (attached to any agent with `"artifacts"` in its tool list)
+when storing structured deliverables, or with `write_file` when the target is a workspace file.
+The grilling and planning commands save directly via `save_text()` from `src/artifact.rs`.
+
+Additionally, built-in tools (`execute_command`, `web_fetch`, `google_search`) accept an optional
+`save_as_artifact` parameter, and automatically spill over large outputs (commands > 4KB, fetch > 8KB)
+directly to artifacts to keep the LLM context window lean.
 
 ## Exporting artifacts to standalone files
 

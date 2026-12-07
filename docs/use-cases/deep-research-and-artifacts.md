@@ -90,7 +90,7 @@ Check previous revisions:
 
 You can view any previous version with:
 ```text
-> /artifact view user:research_embedded_async_runtimes.md --version 1
+> /artifact view user:research_embedded_async_runtimes.md 1
 ```
 
 ---
@@ -100,7 +100,7 @@ You can view any previous version with:
 Once the team agrees on the evaluation, promote the artifact directly into the project's permanent knowledge base:
 
 ```text
-> /artifact promote user:research_embedded_async_runtimes.md wiki/architecture/async_runtime_evaluation.md
+> /artifact promote user:research_embedded_async_runtimes.md wiki/rust-basics/async_runtime_evaluation.md
 ```
 
 The artifact is now part of the version-controlled `wiki/` directory, indexed into SQLite, and accessible to any agent in the future via `search_wiki`.
