@@ -134,7 +134,7 @@ by configuration.
 ```json
 "cli": {
   "user_id": "user",
-  "show_thinking": false,
+  "show_thinking": true,
   "show_tool_call": true,
   "show_tool_result": false,
   "show_answer": true
