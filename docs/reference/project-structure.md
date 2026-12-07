@@ -28,7 +28,7 @@ nami-core-mini/
 ├── generated/                # Additional generated output (git-ignored)
 ├── nami.db                   # SQLite sessions + memory index (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored) — path dependencies
-└── src/                      # 17 modules across 31 .rs files
+└── src/                      # 17 modules across 32 .rs files
 ```
 
 ---
@@ -53,7 +53,7 @@ nami-core-mini/
 | `goal.rs` | 1 | `/goal` autonomous development loop with shell/evaluator check, with optional `--skill` automated synthesis. |
 | `skill_synthesis.rs` | 1 | Automated skill synthesis into `.skills/<name>/SKILL.md` with YAML frontmatter. |
 | `swarm.rs` | 1 | `/swarm` autonomous peer-to-peer multi-agent pipeline orchestrator with review feedback iteration gates. |
-| `tools/` | 8 | Built-in toolsets: `filesystem`, `search` (`google_search`), `fetch` (`web_fetch`), `wiki` (`search_wiki`), `weather`, `datetime`, `media`, plus `mod.rs` registration. |
+| `tools/` | 9 | Built-in toolsets: `filesystem`, `search` (`google_search`), `fetch` (`web_fetch`), `wiki` (`search_wiki`), `weather`, `datetime`, `media`, `artifact` (`save_artifact`), plus `mod.rs` registration. |
 | `media/` | 7 | Multimodal pipeline: `image`, `tts`, `music`, `video`, `assemble` (ffmpeg), `manifest`, `mod`. |
 
 ## Conventions
@@ -63,12 +63,13 @@ nami-core-mini/
 | Output | `println!`/`eprintln!` exist only in `src/cli.rs` and `src/main.rs`; every other module logs through `tracing`. |
 | Errors | `anyhow::Result<T>` with actionable `.context(...)` strings; no crate-local error enums. |
 | Comments | Thai comments record architectural invariants and SDK constraints; English carries logs, user-facing errors, and wire strings. |
-| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 164 test functions (159 passed, 5 ignored) across the crate. |
+| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 165 test functions (160 passed, 5 ignored) across the crate. |
 | Safety | Zero `unsafe` blocks; `cargo clippy` must pass with zero warnings. |
 
 ## Related documentation
 
 - [architecture.md](../explanation/architecture.md) — how the modules cooperate at runtime.
+- [use-cases/README.md](../use-cases/README.md) — practical real-world workflows and scenarios.
 - [tools.md](tools.md) — the toolsets the model can call.
 - `book/index.md` — the long-form conceptual guide (20 chapters).
 - `AGENTS.md` — contributor workflow and quality gates.

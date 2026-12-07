@@ -50,13 +50,13 @@
 *Focus: How Nami acts on her own safely.*
 
 - [Chapter 15: Task Orchestration](15_task_orchestration.md)
-  - Sub-agent roster delegation (`researcher`, `coder`, `reviewer`, `tester`, `media`), transfer rules, and shared retry budgets.
+  - Sub-agent roster delegation (`researcher`, `coder`, `reviewer`, `tester`, `media`), transfer rules, shared retry budgets, and peer-to-peer swarms (`/swarm`).
 - [Chapter 15a: Artifact Management — Context-Lean Deliverables](15a_artifact_management.md)
   - The three-layer output model, the versioned `FileArtifactService` store under `storage.artifacts_dir`, the `/artifact` REPL command (`list`, `view`, `versions`, `clean`, `promote`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
 - [Chapter 16: Custom Specialist Configuration](16_custom_specialists.md)
   - Declaring custom sub-agents in `nami.json` with model overrides, custom instructions, and tool allowlists.
 - [Chapter 17: Automation Loops — Grill, Plan, Goal](17_automation_loops.md)
-  - Autonomous engineering workflows (`/grill`, `/plan`, `/goal` Ralph Wiggum loops) plus serve mode background runs (`/api/runs`) and cron scheduling (`/api/cron`).
+  - Autonomous engineering workflows (`/grill`, `/plan`, `/goal` Ralph Wiggum loops, `--skill` procedural synthesis, `/swarm` review pipelines) plus serve mode background runs (`/api/runs`) and cron scheduling (`/api/cron`).
 - [Chapter 18: Security Guardrails](18_security_guardrails.md)
   - Workspace path confinement via `WorkspaceGuard`, read-only sandboxing, shell command safety, and API key security.
 - [Chapter 19: Ethical Agency – The Nami Trust Protocol](19_ethical_agency.md)

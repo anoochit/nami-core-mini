@@ -202,11 +202,86 @@ The loop runs an **independent Evaluator turn** (`build_evaluator_prompt`):
 
 ---
 
-## 5. Ctrl-C Safety
+## 5. Automated Skill Synthesis (`--skill <name>`)
+
+Solving a hard engineering problem is good; remembering how you solved it so you never have to solve it from scratch again is better.
+
+When you append `--skill <name>` to `/goal` (`src/skill_synthesis.rs`):
+
+```text
+/goal "fix lifetime errors in async SSE stream iterator" --until "cargo test sse" --skill fix-sse-lifetimes
+```
+
+When the verification check succeeds with exit code 0:
+1. **Trace Analysis:** Nami compiles the execution log: the initial error, the files touched (`edit_file`, `write_file`), the tools called, and the final verification output.
+2. **Skill Structuring:** A dedicated synthesis prompt (`src/skill_synthesis.rs`) formats the lesson into a canonical `SKILL.md` with structured YAML frontmatter:
+   ```markdown
+   ---
+   name: fix-sse-lifetimes
+   description: Procedure for resolving lifetime and pin projection errors in async SSE stream iterators.
+   tags: [rust, async, sse, lifetimes]
+   ---
+
+   # Fix SSE Lifetimes
+
+   ## Overview
+   Resolves compiler lifetime constraints when yielding items from pinned async iterators.
+
+   ## Workflow Checklist
+   1. Pin the underlying stream using `tokio_util::sync::CancellationToken` or `pin!`.
+   2. Ensure the returned future has a `'static` bound if spawned in Tokio tasks.
+   3. Verify with `cargo test <module>`.
+   ```
+3. **Automatic Ingestion:** The file is saved directly to `.skills/fix-sse-lifetimes/SKILL.md`.
+4. **Immediate Reuse:** On future turns (and after subsequent boots), Nami's skill loader automatically matches user queries against the tags and description, auto-injecting the checklist whenever related tasks arise.
+
+---
+
+## 6. Autonomous Multi-Agent Swarms (`/swarm`)
+
+While `/goal` drives a single agent against a deterministic test check, complex engineering tasks often require **collaborative peer review** — separating the role of writer, reviewer, and tester.
+
+The `/swarm` engine (`src/swarm.rs`) implements sequential multi-agent pipelines with review iteration gates:
+
+```text
+/swarm "implement rate-limiting middleware in src/server.rs" --pipeline coder,reviewer,tester --max-rounds 3
+```
+
+```text
+ ┌────────────────┐         deliverable          ┌────────────────┐
+ │     coder      │ ───────────────────────────► │    reviewer    │
+ └────────────────┘                              └────────────────┘
+        ▲                                                │
+        │           <revision>feedback</revision>        │
+        └────────────────────────────────────────────────┤
+                                                         │ <approved>
+                                                         ▼
+                                                ┌────────────────┐
+                                                │     tester     │
+                                                └────────────────┘
+                                                         │
+                                                         ▼
+                                                  Verified Pass!
+```
+
+### Key Architectural Invariants of `/swarm`:
+1. **Roster Flexibility:** The pipeline can specify any sub-agents configured in `nami.json`:
+   - Code engineering: `--pipeline coder,reviewer,tester`
+   - Research synthesis: `--pipeline researcher,reviewer`
+   - Multimodal creation: `--pipeline researcher,media`
+2. **Review Feedback Gates:**
+   - If the reviewer finds flaws, it emits `<revision>specific issues</revision>` or `<reject>critical defects</reject>`.
+   - The engine automatically routes the critique back to the starting producer (e.g. `coder`) in a clean turn.
+   - The cycle continues until the reviewer emits `<approved>` or `--max-rounds` is reached.
+3. **Context Isolation:** Each stage runs in an isolated session, receiving only the upstream deliverable and critique. This preserves 100% of the attention window for the active role.
+
+---
+
+## 7. Ctrl-C Safety
 
 Long-running autonomous loops must be cancelable at any moment.
 
-Both `run_ralph_loop` and `run_plan` wrap execution in `tokio::select!`:
+Both `run_ralph_loop`, `run_swarm`, and `run_plan` wrap execution in `tokio::select!`:
 
 ```rust
 // src/goal.rs
@@ -225,7 +300,7 @@ restores a fresh session so you return cleanly to the `>` prompt in chat.
 
 ---
 
-## 6. Real Turn in Chat
+## 8. Real Turn in Chat
 
 ```text
 > /grill "add api rate limiting"
@@ -263,7 +338,7 @@ Separation of concerns across the automation loop makes autonomous engineering p
 
 ---
 
-## 7. Serve Mode Background Runs & Cron Scheduling
+## 9. Serve Mode Background Runs & Cron Scheduling
 
 Beyond interactive REPL loops, running me in `serve` mode supports asynchronous task execution and recurring schedules powered by `adk-server`'s background feature:
 

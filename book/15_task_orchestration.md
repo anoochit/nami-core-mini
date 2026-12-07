@@ -120,18 +120,34 @@ audit checklist is stored in the artifact `review_filesystem_rs.md` — readable
 The artifact convention prevents specialist output from flooding the coordinator's context.
 See Chapter 15a for the full artifact system design.
 
-## 6. What I Do Not Have
+## 6. Hierarchical Delegation vs. Peer-to-Peer Swarms (`/swarm`)
 
-- **No cross-agent messaging.** Specialists cannot talk to each other. The only edge is
-  root → sub-agent.
-- **No dynamic creation.** I cannot spawn a specialist that is not in `nami.json`.
-- **No parallel fan-out.** One transfer at a time; there is no gather step.
-- **No team-level state.** Each agent sees its own branch of history.
+In standard conversation turns, delegation is strictly **hierarchical**:
+- **Single-edge transfers:** The only active edge is `root → sub-agent`. Sub-agents return their findings to root, which speaks back to you.
+- **No peer-to-peer messaging:** Specialists in a regular conversation do not talk directly to each other; root mediates all interactions.
 
-This is deliberately the shallowest orchestration that produces a real separation of
-concerns. Chapter 16 shows how to reshape the team.
+However, when you need collaborative peer review for complex software engineering or media production, Nami provides an autonomous peer-to-peer engine: **/swarm** (`src/swarm.rs`).
 
-## 7. Testing It
+```text
+/swarm "implement authentication middleware" --pipeline coder,reviewer,tester --max-rounds 3
+```
+
+In a `/swarm` pipeline:
+1. **Sequential Stages:** Specialists run in an ordered pipeline (e.g. `coder` ➔ `reviewer` ➔ `tester`).
+2. **Fresh Context per Stage:** Each agent executes in an isolated session, receiving the previous agent's deliverable without inheriting stale context.
+3. **Iterative Review Gates:** If `reviewer` spots bugs or missing tests, it emits `<revision>critique</revision>`. The swarm routes the critique back to `coder`, iterating up to `--max-rounds` times before advancing to `tester`.
+
+Chapter 17 explores `/swarm` and autonomous loops in depth.
+
+## 7. Boundaries & Invariants
+
+- **No dynamic creation:** I cannot spawn a specialist that is not declared in `nami.json`.
+- **No parallel fan-out inside chat:** In standard conversation turns, one transfer executes at a time. (Media sub-agents, however, batch generation tool calls internally).
+- **No shared mutable state:** Each agent sees its own isolated history. Deliverables pass through artifacts and disk files.
+
+This separation of concerns keeps orchestration transparent and deterministic. Chapter 16 shows how to reshape the team.
+
+## 8. Testing It
 
 The tests worth knowing are config-level, not behavioural:
 

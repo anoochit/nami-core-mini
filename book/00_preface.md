@@ -42,7 +42,7 @@ discover it in production.
 - **Self-correction and compaction.** A failed tool call earns a reflection prompt and up to
   three retries; a long conversation gets summarised on a turn count so the beginning
   survives the end.
-- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact, `/plan` to decompose tasks into a `user:plan_<topic>.md` artifact, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
+- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact, `/plan` to decompose tasks into a `user:plan_<topic>.md` artifact, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification and automated skill synthesis (`--skill`), `/swarm` to run peer-to-peer multi-agent pipelines with iterative review gates, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
 
 ### Try It Yourself
 
