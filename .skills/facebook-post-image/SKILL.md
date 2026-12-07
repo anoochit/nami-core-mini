@@ -14,7 +14,7 @@ template in headless Chromium via Playwright and taking a screenshot.
 |----------|----------|----------------------------------|----------------------------------------|
 | main     | yes      | —                                | Main content text, centered vertically & horizontally |
 | footer   | no       | `เพจ Dart แบบ Dart Dart`         | Single line, centered at the bottom    |
-| output   | no       | `post.png`                       | PNG path                               |
+| output   | no       | `media/post.png`                 | PNG path (defaults to media/ directory) |
 | size     | no       | `1080x1080`                      | `WIDTHxHEIGHT`                         |
 
 If the user does not provide footer text, use the default footer exactly as
@@ -23,23 +23,23 @@ written above.
 ## Steps
 
 1. Ensure Playwright is installed (see Troubleshooting if not).
-2. Run the render script with the user's text:
+2. Run the render script with the user's text (targeting the `media/` directory to follow Nami's asset conventions):
 
    ```bash
-   python scripts/render_post.py \
+   python .skills/facebook-post-image/scripts/render_post.py \
      --main "Your main content text here" \
      --footer "เพจ Dart แบบ Dart Dart" \
-     --out post.png \
+     --out media/post.png \
      --size 1080x1080
    ```
 
    `--footer` may be omitted to get the default footer.
 
-3. Verify the PNG exists and open/read it to confirm the layout:
+3. Verify the PNG exists in `media/` and confirm the layout:
    - main text is centered (horizontally and vertically)
    - footer text is centered on the bottom edge with padding
    - Thai characters render correctly (no tofu boxes)
-4. Return the file path to the user.
+4. Return the exported file path (e.g. `media/post.png`) to the user in plain text.
 
 ## Design System
 

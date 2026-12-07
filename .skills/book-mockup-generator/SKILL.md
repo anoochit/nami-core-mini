@@ -71,6 +71,11 @@ This skill guides the process of taking a 2D book cover image provided by a user
    - Verify contrast and readability of all textual elements.
    - Ensure lighting reflections do not obscure primary title or author information.
 
+### Step 4: Deliverable & Artifact Storage
+1. **Tool Integration**: Call `generate_image` with `aspect_ratio: "1:1"` to synthesize the mockup visual.
+2. **Artifact Persistence**: Generated mockups are stored directly through `adk-artifact` as versioned image artifacts (`run-<id>-image-1.png`) and auto-exported to `media/`.
+3. **Plain Text Response**: Return only the artifact identifier, version, byte count, and exported path under `media/` (e.g. `media/run-<id>-image-1.png`). Never paste base64 strings or binary data into the conversation.
+
 ---
 
 ## When to Use This Skill

@@ -22,7 +22,7 @@ random but always chosen so the cover stays clearly visible.
 | footer1  | no       | `NEW RELEASE`         | Pinned to the top edge, centered, uppercase       |
 | footer2  | no       | `E-book available`    | Pinned to the bottom edge, centered               |
 | bg       | no       | random, contrast-based| Fixed hex (e.g. `1A73E8`) to skip randomization    |
-| output   | no       | `promo.png`           | PNG path                                           |
+| output   | no       | `media/promo.png`     | PNG path (defaults to media/ directory)           |
 | size     | no       | `1080x1080`           | `WIDTHxHEIGHT`                                     |
 
 ## Steps
@@ -30,26 +30,26 @@ random but always chosen so the cover stays clearly visible.
 1. Get the cover image path from the user (this directory ships `cover.png`
    as a sample).
 2. Ensure Playwright is installed (see Troubleshooting if not).
-3. Run the render script:
+3. Run the render script (targeting the `media/` directory to follow Nami's asset conventions):
 
    ```bash
-   python scripts/render_promo.py \
+   python .skills/book-promo-image-post/scripts/render_promo.py \
      --cover path/to/cover.png \
-     --out promo.png \
+     --out media/promo.png \
      --size 1080x1080
    ```
 
    Optional: `--footer1 "NEW RELEASE"`, `--footer2 "E-book available"`,
    `--bg 1A73E8`.
 
-4. Verify the PNG (read/open it) and confirm:
+4. Verify the PNG in `media/` (read/open it) and confirm:
    - cover is centered and unobscured, with its shadow falling bottom-left
    - background clearly contrasts with the cover (light cover → deep color,
      dark cover → light color)
    - `NEW RELEASE` is centered on the top edge, `E-book available` on the
      bottom edge
    - Google Sans-style text renders cleanly (no tofu boxes for Thai/emoji)
-5. Return the file path to the user.
+5. Return the exported file path (e.g. `media/promo.png`) to the user in plain text.
 
 ## Design System
 
