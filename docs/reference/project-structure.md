@@ -25,7 +25,7 @@ nami-core-mini/
 │   ├── hardware/  rust-basics/  stories/  weather/
 ├── book/                     # 20-chapter conceptual guide + architecture documentation
 ├── artifacts/                # Transient deliverables (git-ignored): grill/plan/review/test reports
-├── media/                    # Generated binary assets (git-ignored): images, audio, video
+├── media/                    # Generated binary assets and auto-exported media (git-ignored): images, audio, video
 ├── generated/                # Additional generated output (git-ignored)
 ├── nami.db                   # SQLite sessions + memory index (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored) — path dependencies
@@ -64,7 +64,7 @@ nami-core-mini/
 | Output | `println!`/`eprintln!` exist only in `src/cli.rs` and `src/main.rs`; every other module logs through `tracing`. |
 | Errors | `anyhow::Result<T>` with actionable `.context(...)` strings; no crate-local error enums. |
 | Comments | Thai comments record architectural invariants and SDK constraints; English carries logs, user-facing errors, and wire strings. |
-| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 174 test functions (169 passed, 5 ignored) across the crate. |
+| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 176 test functions (171 passed, 5 ignored) across the crate. |
 | Safety | Zero `unsafe` blocks; `cargo clippy` must pass with zero warnings. |
 
 ## Related documentation

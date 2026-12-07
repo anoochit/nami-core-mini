@@ -127,6 +127,14 @@ Text artifacts come back as `{"type": "text", "text"}`; binary artifacts as
 `{"type": "inline_data", "mime_type", "data_base64", "size_bytes"}`. Unknown names return
 `{"error": "Artifact not found"}` per entry.
 
+| Parameter | Type | Required |
+| --------- | ---- | -------- |
+| `artifact_names` | string array | yes |
+
+Text artifacts come back as `{"type": "text", "text"}`; binary artifacts as
+`{"type": "inline_data", "mime_type", "data_base64", "size_bytes"}`. Unknown names return
+`{"error": "Artifact not found"}` per entry.
+
 ## Utility tools
 
 | Tool | Parameters | Response |

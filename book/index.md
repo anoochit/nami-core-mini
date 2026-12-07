@@ -5,7 +5,7 @@
 *Focus: How Nami thinks and remembers.*
 
 - [Preface: What Is Real in This Edition](00_preface.md)
-  - Grounding principles, verification rules, and empirical health gates across the 15-module Rust codebase.
+  - Grounding principles, verification rules, and empirical health gates across the 17-module Rust codebase across 32 files.
 - [Chapter 1: The Birth of Nami](01_birth_of_nami.md)
   - The evolution from platform adapters to a lean, single-process Axum HTTP server powered by `adk-rust` 2.3.0.
 - [Chapter 2: AI-Native Engineering](02_ai_native_engineering.md)
@@ -52,7 +52,7 @@
 - [Chapter 15: Task Orchestration](15_task_orchestration.md)
   - Sub-agent roster delegation (`researcher`, `coder`, `reviewer`, `tester`, `media`), transfer rules, shared retry budgets, and peer-to-peer swarms (`/swarm`).
 - [Chapter 15a: Artifact Management — Context-Lean Deliverables](15a_artifact_management.md)
-  - The three-layer output model, the versioned `FileArtifactService` store under `storage.artifacts_dir`, the `/artifact` REPL command (`list`, `view`, `versions`, `clean`, `promote`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
+  - The three-layer output model, the versioned `FileArtifactService` store under `storage.artifacts_dir`, the `/artifact` REPL command (`list`, `view`, `versions`, `export`, `clean`, `promote`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
 - [Chapter 16: Custom Specialist Configuration](16_custom_specialists.md)
   - Declaring custom sub-agents in `nami.json` with heterogeneous provider/model routing, custom instructions, tool allowlists, and dynamic specialist management via `/agent` (.agents/).
 - [Chapter 17: Automation Loops — Grill, Plan, Goal](17_automation_loops.md)

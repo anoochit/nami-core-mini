@@ -267,7 +267,7 @@ A `"disabled": true` entry is parsed but never connected. See
 | `datetime` | `get_datetime` |
 | `weather` | `get_weather_forecast` |
 | `wiki` | `search_wiki` |
-| `artifacts` | `load_artifacts` |
+| `artifacts` | `load_artifacts`, `save_artifact` |
 | `media` | `generate_image`, `generate_tts`, `generate_music`, `generate_video`, `assemble_audio_video` (empty when `media.enabled` is `false`) |
 
 Agents present in `nami.json` but not listed here — the book-production team (`content_writer`,

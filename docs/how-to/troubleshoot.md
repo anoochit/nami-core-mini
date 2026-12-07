@@ -64,7 +64,7 @@ result the model reports.
 | A shortcut does nothing | Config read once at boot | Restart `nami chat` |
 | `/session foo` sends a prompt instead of erroring | Exact-match builtins fall through with extra args | Type `/session` alone |
 | `Failed to create new session: ...` | Server unreachable | Check the server is running; `/session` shows the URL |
-| Stats look empty | Only main-loop turns with usage metadata count; `/grill`, `/plan`, `/goal` are excluded | Expected behaviour |
+| Stats look empty | Only main-loop turns with usage metadata count; `/grill`, `/plan`, `/goal`, and `/swarm` are excluded | Expected behaviour |
 
 ## Diagnostics checklist
 

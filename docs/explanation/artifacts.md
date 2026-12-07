@@ -27,7 +27,7 @@ warning and continues with `artifacts: None` — every artifact surface then rep
 One `Arc<dyn ArtifactService>` instance is shared by:
 
 - the REPL helpers in `src/artifact.rs` (`save_text`, `load_text`, `list_names`, `list_versions`,
-  `delete_artifact`, `promote_artifact`),
+  `delete_artifact`, `promote_artifact`, `export_artifact`),
 - the server (`ServerConfig::with_artifact_service`),
 - the runner (`Runner::builder().artifact_service(...)`), which is how `load_artifacts` and the media
   tools reach it through `ToolContext::artifacts()`.
@@ -68,17 +68,18 @@ artifacts/
 `/grill` and `/plan` default to `user:` names so their output survives session switches — the REPL
 clears grill state on `/new`, but the artifact itself remains listable.
 
-## Write paths
+## Write and export paths
 
-| Writer | Mechanism |
+| Action | Mechanism |
 | ------ | --------- |
 | `/grill`, `/plan` | `save_text()` — `Part::text_part`, version auto-assigned |
-| Media tools | `ToolContext::artifacts()` with explicit `run-<id>-*` names |
-| Sub-agents | Via tools when the target is an artifact name; `write_file` when it is a workspace path |
+| Media tools | `ToolContext::artifacts()` with explicit `run-<id>-*` names (plus auto-export to `./media/` when enabled) |
+| Sub-agents | `save_artifact` tool when target is an artifact name; `write_file` when it is a workspace path |
+| `/artifact export` | `export_artifact()` — dumps artifact binary or text directly to disk (defaulting to `./media/<name>`) |
+| `/artifact promote` | `promote_artifact()` — elevates the latest version into `wiki/` for next-startup indexing |
 
-Promotion (`/artifact promote`) is the one outbound path: load the latest version, write the bytes
-to a path under `wiki/`. It is deliberately simple — a direct, non-atomic write outside the
-workspace guard, because the operator typed the destination.
+Promotion (`/artifact promote`) elevates an artifact into durable institutional memory under `wiki/`.
+Export (`/artifact export`) dumps raw files (.mp4, .png, .mp3, .md) to the filesystem for immediate viewing or distribution.
 
 ## REST surface
 
@@ -94,10 +95,15 @@ There are no HTTP write endpoints — writes go through the runner (tools) or th
 ## Lifecycle summary
 
 ```text
-sub-agent / media tool / /grill
+sub-agent / media tool / /grill / /plan
         │ save (v{n})
         ▼
   artifact store  ◄── load_artifacts / /artifact view / REST GET
+        │
+        ├─► /artifact export <name> [dst] ──► standalone file on disk (./media/)
+        │
+        └─► /artifact promote <name> <wiki> ──► wiki/ (indexed next boot)
+```
         │
         │ /artifact promote (latest version)
         ▼

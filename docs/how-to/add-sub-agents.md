@@ -51,8 +51,7 @@ Guidance:
 - `"media"` switches the agent to parallel tool execution and raises its tool timeout to
   `media.timeout_secs + 60`; it silently yields no tools while `media.enabled` is `false` (a startup
   warning names the agent).
-- `"artifacts"` adds `load_artifacts`, which a reviewer or tester usually needs to read what a
-  previous specialist wrote.
+- `"artifacts"` adds `load_artifacts` and `save_artifact`, allowing sub-agents to read previous deliverables and save structured reports without polluting the conversation context.
 
 ### 4. Design the instruction
 

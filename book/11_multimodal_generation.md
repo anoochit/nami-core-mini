@@ -285,7 +285,8 @@ The shipped config enables media — every other field has a default:
 | `tts_voice` | `Kore` |
 | `video_model` | `gemini-omni-1.1-flash` |
 | `music_model` | `lyria-3-clip-preview` |
-| `output_dir` | `./media` (used for transient scratch during ffmpeg operations) |
+| `output_dir` | `./media` (transient ffmpeg scratch and auto-exported assets) |
+| `auto_export` | `true` (auto-exports finished `.mp4`, `.png`, `.mp3`, `.wav` directly into `output_dir`) |
 | `poll_interval_secs` | `5` |
 | `timeout_secs` | `600` |
 

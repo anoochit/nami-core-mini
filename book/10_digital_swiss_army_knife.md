@@ -1,6 +1,6 @@
 # Chapter 10: The Digital Swiss Army Knife
 
-Nine tools, six files, no cleverness. This chapter documents what each one returns, because
+Built-in tools across seven files, no cleverness. This chapter documents what each one returns, because
 the shape of a tool's output is what determines whether the model can recover when the tool
 does not do what it hoped.
 
@@ -62,12 +62,14 @@ elsewhere) inside a validated workspace sub-directory and returns `stdout`, `std
 
 | Tool | Arguments | Returns |
 |------|-----------|---------|
-| `execute_command` | `command`, optional `path` (working directory) | `success`, `exit_code`, `stdout`, `stderr` |
+| `execute_command` | `command`, optional `path`, optional `save_as_artifact` | `success`, `exit_code`, `stdout`, `stderr` (or artifact metadata + preview when `save_as_artifact` is set) |
 
 The working directory goes through `validate_path(..., true)` — the same write-level
 check as `write_file`, so read-only mode disables the shell entirely rather than leaving
-it to the model to behave. Two bounds come with it, both paid for by agents that hung in
-unattended runs:
+it to the model to behave. When `save_as_artifact` is provided (e.g. `"build.log"`), the
+full stdout and stderr are preserved directly in the versioned artifact store, keeping
+thousands of lines of compiler output out of the prompt window. Two bounds come with it,
+both paid for by agents that hung in unattended runs:
 
 - **A 10-minute timeout** returns a structured `error` instead of the run stalling
   forever on a command waiting for input, such as a tool that launched a REPL.
@@ -149,7 +151,7 @@ let client = reqwest::Client::builder()
     .build()?;
 ```
 
-It strips HTML tags, `<script>` blocks, `<style>` sheets, and inline CSS formatting, returning clean plain text content. It accepts an optional `max_length` parameter (default 10,000, clamped between 100 and 50,000). If text exceeds this length, it automatically truncates the output with a clear notice so that responses do not pollute the model's context window.
+It strips HTML tags, `<script>` blocks, `<style>` sheets, and inline CSS formatting, returning clean plain text content. It accepts an optional `max_length` parameter (default 10,000, clamped between 100 and 50,000) and `raw_html` (default false). When `save_as_artifact` is set (e.g. `"scraped_docs.md"`), the complete extracted page is stored in `adk-artifact` and only a preview and metadata are returned, keeping long documentation pages affordable.
 
 ## 7. `search_wiki`
 
@@ -193,6 +195,19 @@ Details that matter in practice:
 
 The design constraint — read-only, disk is truth — is Chapter 5's business; the tool just
 enforces it by never taking a write argument.
+
+## 7b. `save_artifact` and `load_artifacts`
+
+The artifact tools bridge the LLM and `adk-artifact`'s `FileArtifactService`:
+
+| Tool | Arguments | Returns |
+|------|-----------|---------|
+| `save_artifact` | `name`, `content` | `{"success": true, "artifact": "<name>", "version": N, "bytes": N}` |
+| `load_artifacts` | `artifact_names` (`Vec<String>`) | Array of text or inline data objects, or `{"error": "Artifact not found"}` |
+
+Attached to the root agent and available to any sub-agent with `"artifacts"` in its tool allowlist.
+Specialists use `save_artifact` to store long reports (e.g., `review_<target>.md`, `research_<topic>.md`),
+returning only a one-paragraph summary and the artifact identifier back to the root agent.
 
 ## 8. Environment Variables
 

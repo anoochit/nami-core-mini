@@ -30,6 +30,7 @@ let mut builder = LlmAgentBuilder::new(&config.name)
     .tool(create_search_tool())
     .tool(create_web_fetch_tool())
     .tool(Arc::new(LoadArtifactsTool::new()))
+    .tool(create_save_artifact_tool())
     .tool(create_wiki_search_tool(Arc::clone(&memory_service)))
     .tool(create_execute_command_tool(WorkspaceGuard::new(
         config.workspace.allowed_paths.clone(),

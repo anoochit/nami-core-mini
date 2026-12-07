@@ -103,6 +103,12 @@ Try the built-in commands:
 | `/new` | Starts a fresh conversation. |
 | `/stats` | Shows token usage for the current session. |
 | `/skills` | Lists the skills auto-loaded from `.skills/`. |
+| `/grill` | Requirements interview compiled into a `user:grill_<topic>.md` artifact. |
+| `/plan` | Task decomposition compiled into a `user:plan_<topic>.md` artifact. |
+| `/goal` | Autonomous execution loop with external verification (optional `--skill` synthesis). |
+| `/swarm` | Autonomous multi-agent pipeline with peer review feedback iteration gates. |
+| `/agent` | Dynamic specialist agent management (`list`, `add`, `reload`). |
+| `/artifact` | List, view, export, or promote versioned deliverables. |
 | `exit` | Leaves the REPL and shuts the background server down. |
 
 The REPL streams `🤔 thinking`, `🛠️ tool`, and `💬 answer` sections as they arrive. Visibility is

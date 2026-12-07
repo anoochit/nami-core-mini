@@ -168,13 +168,13 @@ This keeps media generation completely consistent with the text artifact system:
 ## 6. Testing
 
 Six colocated tests in `src/artifact.rs` verify parsing, atomic storage, versioning, cross-session
-scoping, and wiki promotion:
+scoping, standalone file export, and wiki promotion:
 
 ```rust
 // src/artifact.rs
 #[test]
 fn test_tokenize_artifact_args() {
-    // Tests: list, ls, view, cat, versions, clean, clear, promote, help
+    // Tests: list, ls, view, cat, versions, clean, clear, promote, export, help
 }
 
 #[tokio::test]
@@ -190,6 +190,11 @@ async fn test_user_scoped_artifact_cross_session() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_promote_artifact_to_wiki() -> anyhow::Result<()> {
     // Save artifact -> promote to wiki path -> verify file content on disk
+}
+
+#[tokio::test]
+async fn test_export_artifact() -> anyhow::Result<()> {
+    // Save artifact -> export to disk target -> verify content and size
 }
 
 #[test]

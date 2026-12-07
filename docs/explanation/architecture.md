@@ -96,6 +96,9 @@ Steps 6 and 7 are why new wiki pages and artifacts behave differently: wiki know
 | MCP stdio/HTTP managers | `src/mcp.rs` |
 | Artifact service and `/artifact` helpers | `src/artifact.rs` |
 | Interactive workflows (`/grill`, `/plan`, `/goal`) | `src/grill.rs`, `src/plan.rs`, `src/goal.rs` |
+| Multi-agent swarm pipelines (`/swarm`) | `src/swarm.rs` |
+| Automated skill synthesis (`--skill`) | `src/skill_synthesis.rs` |
+| Dynamic specialist agents (`/agent`, `.agents/`) | `src/config.rs`, `src/cli.rs` |
 | Built-in tools | `src/tools/` |
 | Media generation | `src/media/`, `src/tools/media.rs` |
 

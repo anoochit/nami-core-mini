@@ -131,6 +131,7 @@ You can guide specific artistic parameters directly in your prompts:
 | `voice` | `Aoede`, `Charon`, `Fenrir`, `Kore`, `Puck` | Gemini Speech voices. |
 | `music_prompt` | Natural language text | Genre, tempo, instruments, and mood. |
 | `duration_secs` | `4` to `8` | Duration for each video clip in `generate_video`. |
+| `loop_video` | `true`, `false` | When `true`, loops video track indefinitely until narration ends. |
 
 ---
 
@@ -138,4 +139,4 @@ You can guide specific artistic parameters directly in your prompts:
 
 - **Batching saves time**: The `media` specialist is instructed to invoke generation tools in parallel within a single turn, reducing total waiting time by 60–70%.
 - **Use reference images for consistent video**: Passing `reference_image: "scene1.png"` to `generate_video` ensures visual continuity across video clips.
-- **Check audio mixing**: The `assemble_audio_video` tool automatically ducks background music during speech sections so voiceover remains clear and intelligible.
+- **Check audio mixing & video looping**: The `assemble_audio_video` tool automatically ducks background music during speech sections so voiceover remains clear and intelligible. When narration exceeds video length, pass `loop_video: true` so the video loops smoothly until narration completes.

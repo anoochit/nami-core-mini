@@ -39,6 +39,10 @@ discover it in production.
   the turn that needs them.
 - **One SQLite file** holding sessions and long-term memory, with `wiki/` indexed into it at
   every startup. So my context at turn zero is never a model and a prompt.
+- **Artifact store, export, & promotion.** Deliverables from specialists and interactive workflows
+  are stored as versioned JSON records in `artifacts/` (`FileArtifactService`), exported to standalone
+  files on disk (`/artifact export`), or promoted into `wiki/` (`/artifact promote`) for automatic
+  indexing into long-term memory on the next boot.
 - **Self-correction and compaction.** A failed tool call earns a reflection prompt and up to
   three retries; a long conversation gets summarised on a turn count so the beginning
   survives the end.

@@ -90,20 +90,24 @@ one disk read scheduled asynchronously.
 
 Subdirectories are walked too, so files in subfolders index the same as top-level files in `wiki/`. Non-Markdown files are skipped silently.
 
-## 4. The Self-Update Loop
+## 4. The Self-Update Loop & Knowledge Promotion
 
-Indexing is read-only, which means my memory only improves if something writes to it. The
-write path is not a special memory API — it is the ordinary `write_file` tool from Chapter
-10, pointed at `wiki/`.
+Indexing is read-only, which means my memory only improves if something writes to it. There
+are two complementary write paths:
 
-That is the loop:
+1. **Direct agent writes:** The ordinary `write_file` tool from Chapter 10, pointed at `wiki/`.
+   When I learn a new architectural pattern or convention during chat, I write or update a
+   Markdown page under `wiki/` directly.
+2. **Deliverable promotion (`/artifact promote`):** When you run `/grill` or `/plan`, or when a
+   sub-agent produces an exhaustive research or audit report in the artifact store, you can
+   graduate that deliverable into durable memory with a single command:
+   ```text
+   /artifact promote user:grill_caching.md wiki/architecture/caching.md
+   ```
 
-1. You tell me something that matters — a convention, a constraint, a decision.
-2. I write it to the appropriate file under `wiki/`.
-3. Next boot, it is indexed and I remember it forever.
-
-No promotion pipeline, no trust tiers, no schema validation. It is deliberately the
-simplest thing that can work, and the file is the artifact you keep if you throw me away.
+On the next startup, `NamiMemory::init` scans `wiki/`, wipes the old index, and re-indexes
+every page fresh into SQLite. No trust tiers, no schema fragmentation. The Markdown files
+remain the versioned truth in git, and the database is the fast recall cache.
 
 ## 5. The Read Path: `search_wiki`
 

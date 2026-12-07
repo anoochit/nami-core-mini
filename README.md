@@ -201,16 +201,17 @@ Nami stores output in three layers:
 | Directory | Type | Lifecycle | Managed by |
 | --------- | ---- | --------- | ---------- |
 | `artifacts/` | Versioned deliverables — reports, plans, grilling specs, media outputs | Transient, git-ignored | `adk-artifact`, `/grill`, `/plan`, `/artifact`, media tools |
-| `media/` | Transient ffmpeg scratch directories (`.scratch/<run_id>`) | Removed after each run | Media pipeline |
+| `media/` | Auto-exported media assets (`.mp4`, `.png`, `.mp3`, `.wav`) and transient scratch dirs (`.scratch/<run_id>`) | Finished files persist for playback; scratch dirs removed after each run | Media pipeline (`auto_export`), `/artifact export` |
 | `wiki/` | Durable Markdown knowledge base | Persistent, versioned in git | Agent writes, `/artifact promote`, `search_wiki` |
 
 - **Crash-safe versioning:** every save writes `v{n}.json` through a temp file and an atomic link
   swap; concurrent saves retry up to 1024 times.
 - **Session vs user scope:** `report.md` belongs to the current session; `user:report.md` survives
   `/new`.
-- **Sub-agent convention:** `researcher` → `artifacts/research_<topic>.md`,
-  `reviewer` → `artifacts/review_<target>.md`, `tester` → `artifacts/test_<target>.md`; media tools
+- **Sub-agent convention:** `researcher` → `save_artifact("research_<topic>.md")`,
+  `reviewer` → `save_artifact("review_<target>.md")`, `tester` → `save_artifact("test_<target>.md")`; media tools
   → `run-<id>-<kind>-<n>.<ext>`.
+- **Export & promotion:** `/artifact export` dumps deliverables directly to standalone disk files (defaulting to `./media/`); `/artifact promote` elevates artifacts into `wiki/` as durable knowledge.
 
 See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 [explanation: artifacts](docs/explanation/artifacts.md).
