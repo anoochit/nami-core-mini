@@ -35,6 +35,7 @@ link), so a crash mid-save leaves earlier versions intact.
 /artifact list                        # names in the current scope (alias: ls)
 /artifact view <name> [version]       # preview content (aliases: cat, show, read)
 /artifact versions <name>             # every stored version, ascending
+/artifact export <name> [dst] [v]     # dump artifact to standalone file (aliases: dump, save)
 /artifact clean <name>                # delete every version (alias: clear)
 /artifact promote <name> <wiki_dst>   # copy the latest version into wiki/
 ```

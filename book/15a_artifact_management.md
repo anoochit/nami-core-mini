@@ -82,16 +82,18 @@ pub enum ArtifactCommand {
     Versions { name: String },
     Clean { name: String },
     Promote { src: String, target: PathBuf },
+    Export { src: String, target: Option<PathBuf>, version: Option<i64> },
 }
 ```
 
-Five subcommands cover the complete lifecycle:
+Six subcommands cover the complete lifecycle:
 
 | Subcommand | Aliases | Effect |
 |------------|---------|--------|
 | `/artifact list` | `/artifact ls` | List all artifacts visible in the current session (including `user:`-scoped ones) |
 | `/artifact view <name> [version]` | `cat`, `show`, `read` | Display artifact text (latest by default, or pinned to version $N$) |
 | `/artifact versions <name>` | — | List all stored versions and timestamps for an artifact |
+| `/artifact export <name> [target] [v]` | `dump`, `save` | Export binary or text artifact to a standalone disk file |
 | `/artifact clean <name>` | `clear` | Delete every version of an artifact from the store |
 | `/artifact promote <name> <wiki_target>` | — | Elevate an artifact into `wiki/` as durable Markdown knowledge |
 
@@ -107,6 +109,7 @@ pub fn tokenize_artifact_args(input: &str) -> anyhow::Result<ArtifactCommand> {
         "versions" => Ok(ArtifactCommand::Versions { ... }),
         "clean" | "clear" => Ok(ArtifactCommand::Clean { ... }),
         "promote" => Ok(ArtifactCommand::Promote { ... }),
+        "export" | "dump" | "save" => Ok(ArtifactCommand::Export { ... }),
         other => anyhow::bail!("Unknown artifact subcommand `{other}`..."),
     }
 }

@@ -20,7 +20,8 @@
     "read_only": false
   },
   "media": {
-    "enabled": true
+    "enabled": true,
+    "auto_export": true
   },
   "commands": {
     "review": "Inspect the workspace files, run code quality checks, and review for bugs or potential vulnerabilities.",

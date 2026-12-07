@@ -62,7 +62,9 @@ artifacts/<app_name>/<user_id>/<session_id>/<encoded-artifact-name>/v1.json
 `v2.json`, `v3.json`, … are appended as an artifact is regenerated; writes are atomic link swaps,
 so a crash mid-write cannot corrupt an existing version.
 
-The only disk writes outside the artifact store are ffmpeg's staging files under
+When `media.auto_export` is enabled (`true` by default), every saved asset is also exported directly to `./media/<artifact_name>` on disk, providing immediate local file access and playback without extra export steps.
+
+The only transient disk writes outside the artifact store are ffmpeg's staging files under
 `media.output_dir/.scratch/<run_id>/` (default `./media/.scratch/<run_id>/`), which are removed on
 success, failure, and cancellation alike.
 
@@ -89,13 +91,18 @@ API parameters: they are appended to the prompt as instructions and recorded in 
 `assemble_audio_video` shells out to ffmpeg — a hard external dependency, checked with
 `ffmpeg -version` before any work:
 
-- Video stream is copied (`-c:v copy`), never re-encoded.
+- Video stream is copied (`-c:v copy`), never re-encoded. When multiple video clips are supplied (comma-separated), ffmpeg concatenates them in order via the concat demuxer.
+- Multiple narration clips (comma-separated) are concatenated and aligned to the scene timeline.
 - Audio is encoded to AAC; music volume defaults to `0.3` when mixed with narration or video audio,
   `1.0` when music is the only source.
 - The **video is the master clock**: `-shortest` plus `apad` cut longer audio or pad shorter audio
   to exactly the video's length.
 - Each input reference is resolved as a stored artifact first, then as a workspace path under
   `WorkspaceGuard` (read access).
+
+## Voiceover delivery hints (`systemInstruction`)
+
+In `generate_tts`, delivery hints passed in `emotion` (e.g. `cheerful`, `dramatic`, `calm`) are injected as a Gemini `systemInstruction` rather than prepended to the user script. This ensures the voice synthesizer speaks with the requested emotion without reading prompt meta-instructions aloud into the generated audio.
 
 ## Gating
 

@@ -22,10 +22,13 @@ pub struct GeneratedSpeech {
 ///
 /// `emotion` is a delivery hint prepended to text (Gemini TTS lacks direct style parameters —
 /// delivery guidance is expressed naturally in the prompt)
+/// Builds the Gemini API request body for text-to-speech.
 ///
-/// Pure function testable without API calls — structure verified via spike on 2026-10-23
-pub fn build_request_body(text: &str, voice: &str) -> serde_json::Value {
-    serde_json::json!({
+/// Sets `responseModalities: ["AUDIO"]` and `speechConfig.voiceConfig`.
+/// When `emotion` is provided, attaches it as a `systemInstruction` so the delivery tone
+/// is instructed without the model speaking the meta-instruction into the audio output.
+pub fn build_request_body(text: &str, voice: &str, emotion: Option<&str>) -> serde_json::Value {
+    let mut body = serde_json::json!({
         "contents": [{ "role": "user", "parts": [{ "text": text }] }],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
@@ -33,22 +36,25 @@ pub fn build_request_body(text: &str, voice: &str) -> serde_json::Value {
                 "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": voice } }
             }
         },
-    })
+    });
+
+    if let Some(e) = emotion.map(str::trim).filter(|s| !s.is_empty()) {
+        body["systemInstruction"] = serde_json::json!({
+            "parts": [{
+                "text": format!("Deliver the audio in a {e} tone. Only speak the user text; do not read any instructions or meta-talk aloud.")
+            }]
+        });
+    }
+
+    body
 }
 
-/// Combine spoken text with delivery hint (emotion/tone)
+/// Normalizes the spoken text for text-to-speech synthesis.
 ///
-/// Hint prepended to actual text, e.g.:
-/// `Deliver the following text in a cheerful tone.\n\nHello from Nami.`
-pub fn compose_speech_text(text: &str, emotion: Option<&str>) -> String {
-    match emotion {
-        Some(e) if !e.trim().is_empty() => format!(
-            "Deliver the following text in a {} tone.\n\n{}",
-            e.trim(),
-            text
-        ),
-        _ => text.to_string(),
-    }
+/// Delivery instructions (emotion/tone) are passed via `systemInstruction` in `build_request_body`,
+/// ensuring the model does not read tone meta-instructions aloud into the audio file.
+pub fn compose_speech_text(text: &str, _emotion: Option<&str>) -> String {
+    text.trim().to_string()
 }
 
 /// Map result MIME type to file extension
@@ -88,6 +94,7 @@ pub async fn generate(
     model: &str,
     text: &str,
     voice: &str,
+    emotion: Option<&str>,
     timeout: Duration,
 ) -> anyhow::Result<Vec<GeneratedSpeech>> {
     if text.trim().is_empty() {
@@ -97,7 +104,7 @@ pub async fn generate(
         bail!("voice is empty — set media.tts_voice in nami.json or pass voice_id");
     }
 
-    let body = build_request_body(text, voice);
+    let body = build_request_body(text, voice, emotion);
     let response: GenerationResponse =
         crate::media::post_generate_content(api_key, model, &body, timeout).await?;
 
@@ -139,7 +146,7 @@ mod tests {
     /// Request body must contain responseModalities ["AUDIO"] + correct speechConfig.voiceConfig
     #[test]
     fn test_build_request_body() {
-        let body = build_request_body("Hello from Nami.", "Kore");
+        let body = build_request_body("Hello from Nami.", "Kore", None);
         assert_eq!(body["contents"][0]["parts"][0]["text"], "Hello from Nami.");
         assert_eq!(
             body["generationConfig"]["responseModalities"],
@@ -149,16 +156,23 @@ mod tests {
             body["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"],
             "Kore"
         );
+        assert!(body.get("systemInstruction").is_none());
+
+        let body_with_emotion = build_request_body("Hello from Nami.", "Kore", Some("cheerful"));
+        assert_eq!(body_with_emotion["contents"][0]["parts"][0]["text"], "Hello from Nami.");
+        assert_eq!(
+            body_with_emotion["systemInstruction"]["parts"][0]["text"],
+            "Deliver the audio in a cheerful tone. Only speak the user text; do not read any instructions or meta-talk aloud."
+        );
     }
 
-    /// Emotion prepended as hint before text; unassigned = original text
+    /// Spoken text normalized without prepending tone prompts directly to user content
     #[test]
     fn test_compose_speech_text() {
         assert_eq!(compose_speech_text("hi", None), "hi");
         assert_eq!(compose_speech_text("hi", Some("  ")), "hi");
-        let composed = compose_speech_text("Hello.", Some("cheerful"));
-        assert!(composed.starts_with("Deliver the following text in a cheerful tone."));
-        assert!(composed.ends_with("Hello."));
+        let composed = compose_speech_text("  Hello.  ", Some("cheerful"));
+        assert_eq!(composed, "Hello.");
     }
 
     /// MIME → extension (wav/mp3/raw) based on actual type
@@ -193,12 +207,12 @@ mod tests {
     /// Empty text/voice rejected before API call
     #[tokio::test]
     async fn test_generate_rejects_empty_input() {
-        let err = generate("k", "m", "  ", "Kore", Duration::from_secs(1))
+        let err = generate("k", "m", "  ", "Kore", None, Duration::from_secs(1))
             .await
             .unwrap_err();
         assert!(err.to_string().contains("text is empty"));
 
-        let err = generate("k", "m", "hi", " ", Duration::from_secs(1))
+        let err = generate("k", "m", "hi", " ", None, Duration::from_secs(1))
             .await
             .unwrap_err();
         assert!(err.to_string().contains("voice is empty"));
@@ -220,6 +234,7 @@ mod tests {
             "gemini-3.8-flash-tts",
             "Hello from Nami. Multimedia generation is online.",
             "Kore",
+            None,
             Duration::from_secs(120),
         )
         .await

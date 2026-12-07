@@ -480,6 +480,7 @@ pub fn create_tts_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                     &cfg.tts_model,
                     &speech_text,
                     &voice,
+                    params.emotion.as_deref(),
                     std::time::Duration::from_secs(cfg.timeout_secs),
                 )
                 .await;

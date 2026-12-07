@@ -56,7 +56,7 @@ A single tool call is also available directly to any sub-agent whose `tools` arr
 | --------- | -------- | ----- |
 | `text` | yes | Keep clips to 1–3 sentences so scene audio stays in sync. |
 | `voice_id` | no | Defaults to `media.tts_voice` (`Kore`). |
-| `emotion` | no | Prepended as a delivery instruction. |
+| `emotion` | no | Passed via `systemInstruction` so the delivery tone is styled without the model speaking instructions aloud. |
 | `output_format` | no | `wav` (default) or `mp3` (requires ffmpeg). |
 
 ### `generate_music`
