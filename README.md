@@ -31,19 +31,22 @@ the model through `search_wiki`.
 
 ## Key Features
 
-1. **Hierarchical multi-agent architecture (`src/agent.rs`, `src/config.rs`)**
+1. **Hierarchical multi-agent architecture & swarms (`src/agent.rs`, `src/config.rs`, `src/swarm.rs`)**
    - A root agent (`nami`) with **13 sub-agents declared in `nami.json`** — five core specialists
      (`researcher`, `coder`, `reviewer`, `tester`, `media`) plus an eight-role book-production team —
      all reached through `transfer_to_agent`, with generated delegation guidance appended to the root
      instruction.
-   - Per-sub-agent model overrides, tool allowlists, and a `disabled` switch; no code changes needed
-     to extend the roster.
+   - **Heterogeneous provider routing:** per-sub-agent `provider` and `model` overrides (e.g. running
+     local fast models via `ollama` alongside Gemini cloud reasoning), tool allowlists, and a `disabled` switch.
+   - **Autonomous peer-to-peer swarms (`/swarm`):** pipeline orchestration (e.g. `coder` ➔ `reviewer` ➔ `tester`)
+     with review iteration gates (`<revision>` / `<reject>` handling up to `--max-rounds`).
    - **Retry & reflection plugin** (`adk-retry-reflect`): 3 retries per invocation with exponential
      backoff (100 ms → 10 s), shared across delegation boundaries.
    - **Artifact-first deliverables:** heavy specialists write structured Markdown reports into the
      artifact store and return only a concise plain-text summary plus the artifact path, keeping the
      context window lean.
-   - Automatic skill injection (`adk-skill`) from `.skills/` for the root and every sub-agent.
+   - **Automatic skill injection & synthesis (`src/skill_synthesis.rs`):** automatic skill loading from `.skills/`
+     plus automated skill synthesis from successful `/goal` runs (`--skill <name>`).
 
 2. **Rich tooling (`src/tools/`)**
    - **Workspace DevTools:** sandboxed `read_file`, `glob`, `grep`, `write_file`, `edit_file`,
@@ -105,7 +108,7 @@ the model through `search_wiki`.
 ├── artifacts/                # Transient deliverables (git-ignored)
 ├── media/                    # Generated binary assets (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored path dependencies)
-└── src/                      # 15 modules across 29 .rs files
+└── src/                      # 17 modules across 31 .rs files
     ├── main.rs               # Entrypoint and CLI subcommand dispatcher
     ├── agent.rs              # Root + sub-agent construction, plugins, MCP wiring
     ├── config.rs             # nami.json schema, defaults, aliases, validation
@@ -118,6 +121,8 @@ the model through `search_wiki`.
     ├── mcp.rs                # stdio and remote MCP managers
     ├── artifact.rs           # FileArtifactService helpers for /artifact
     ├── grill.rs / plan.rs / goal.rs   # /grill, /plan, /goal workflows
+    ├── skill_synthesis.rs    # Automated skill synthesis into .skills/<name>/SKILL.md
+    ├── swarm.rs              # Multi-agent peer-to-peer swarm pipeline orchestrator
     ├── tools/                # filesystem, search, fetch, wiki, weather, datetime, media
     └── media/                # image, tts, music, video, assemble, manifest
 ```
@@ -173,7 +178,8 @@ cargo run -- chat --url http://127.0.0.1:8080
 | `/skills` | List skills auto-loaded from `.skills/` |
 | `/grill` | Interview to clarify requirements → artifact `user:grill_<topic>.md` |
 | `/plan` | Structured implementation plan → artifact `user:plan_<topic>.md` |
-| `/goal` | Autonomous loop verified by shell command or natural-language criteria |
+| `/goal` | Autonomous loop verified by shell command/evaluator (`--skill` auto-synthesizes skills) |
+| `/swarm` | Autonomous multi-agent pipeline (`--pipeline a,b,c`) with peer review iteration gates |
 | `/artifact` | `list` (`ls`) · `view <name> [version]` (`cat`, `show`, `read`) · `versions <name>` · `promote <src> <wiki_dst>` · `clean <name>` (`clear`) |
 | `/help` | All commands, including custom shortcuts |
 | `exit` / `quit` | Leave the REPL (shuts the background server down) |

@@ -28,7 +28,7 @@ nami-core-mini/
 ├── generated/                # Additional generated output (git-ignored)
 ├── nami.db                   # SQLite sessions + memory index (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored) — path dependencies
-└── src/                      # 15 modules across 29 .rs files
+└── src/                      # 17 modules across 31 .rs files
 ```
 
 ---
@@ -39,7 +39,7 @@ nami-core-mini/
 | ------ | ----- | ------------ |
 | `main.rs` | 1 | Entrypoint, CLI argument parsing (`chat` / `serve` / `ask`), boot order, help/version. |
 | `agent.rs` | 1 | Builds the root agent and the sub-agent roster, attaches plugins, skills, MCP toolsets, compaction, and the artifact tool. |
-| `config.rs` | 1 | `NamiConfig` schema, serde defaults and aliases, validation, `mcpServers` stdio/remote split. |
+| `config.rs` | 1 | `NamiConfig` schema, serde defaults and aliases, validation, `mcpServers` stdio/remote split, sub-agent provider overrides. |
 | `server.rs` | 1 | Axum app assembly (`ServerBuilder`), background runs, cron scheduler, Web UI routes, `NamiServer` lifecycle with health polling and graceful shutdown. |
 | `api_client.rs` | 1 | SSE-speaking HTTP client used by `chat` and `ask`. |
 | `cli.rs` | 1 | Interactive REPL: prompt parsing, custom shortcuts, stream rendering, built-in slash commands. |
@@ -50,7 +50,9 @@ nami-core-mini/
 | `artifact.rs` | 1 | `FileArtifactService` creation and the `/artifact` list/view/promote/clean helpers. |
 | `grill.rs` | 1 | `/grill` requirements interview → artifact `user:grill_<slug>.md`. |
 | `plan.rs` | 1 | `/plan` task decomposition → artifact `user:plan_<slug>.md`. |
-| `goal.rs` | 1 | `/goal` autonomous development loop with shell or natural-language verification. |
+| `goal.rs` | 1 | `/goal` autonomous development loop with shell/evaluator check, with optional `--skill` automated synthesis. |
+| `skill_synthesis.rs` | 1 | Automated skill synthesis into `.skills/<name>/SKILL.md` with YAML frontmatter. |
+| `swarm.rs` | 1 | `/swarm` autonomous peer-to-peer multi-agent pipeline orchestrator with review feedback iteration gates. |
 | `tools/` | 8 | Built-in toolsets: `filesystem`, `search` (`google_search`), `fetch` (`web_fetch`), `wiki` (`search_wiki`), `weather`, `datetime`, `media`, plus `mod.rs` registration. |
 | `media/` | 7 | Multimodal pipeline: `image`, `tts`, `music`, `video`, `assemble` (ffmpeg), `manifest`, `mod`. |
 
@@ -61,7 +63,7 @@ nami-core-mini/
 | Output | `println!`/`eprintln!` exist only in `src/cli.rs` and `src/main.rs`; every other module logs through `tracing`. |
 | Errors | `anyhow::Result<T>` with actionable `.context(...)` strings; no crate-local error enums. |
 | Comments | Thai comments record architectural invariants and SDK constraints; English carries logs, user-facing errors, and wire strings. |
-| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 153 test functions across the crate. |
+| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 164 test functions (159 passed, 5 ignored) across the crate. |
 | Safety | Zero `unsafe` blocks; `cargo clippy` must pass with zero warnings. |
 
 ## Related documentation

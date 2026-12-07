@@ -18,7 +18,7 @@ This document serves as the authoritative operational guide for AI agents (and h
 
 ## 2. Repository Structure & Module Map
 
-The core implementation consists of **15 modules across 29 `.rs` files** under `src/`:
+The core implementation consists of **17 modules across 31 `.rs` files** under `src/`:
 
 ```text
 nami-core-mini/
@@ -44,6 +44,8 @@ nami-core-mini/
     ├── grill.rs              # Interactive /grill REPL command for architectural idea refining
     ├── plan.rs               # Interactive /plan REPL command for task decomposition into PLAN.md
     ├── goal.rs               # Interactive /goal REPL command for autonomous Ralph Wiggum loops
+    ├── skill_synthesis.rs    # Automated skill synthesis into .skills/<name>/SKILL.md
+    ├── swarm.rs              # Multi-agent peer-to-peer swarm pipeline orchestrator (/swarm)
     ├── media/                # Multimodal generation tools (image, TTS, music, video, FFmpeg)
     └── tools/                # Built-in toolsets (filesystem, google_search, web_fetch, weather, datetime, wiki, media)
 ```
@@ -61,7 +63,7 @@ cargo check
 # 2. Lint check (must pass with 0 warnings)
 cargo clippy
 
-# 3. Test suite execution (153 tests: 148 passed, 5 ignored)
+# 3. Test suite execution (164 tests: 159 passed, 5 ignored)
 cargo test
 
 # 4. Running Nami locally
@@ -79,7 +81,7 @@ All runtime identity and agent capabilities are declared in `nami.json`:
 - **`system_instruction`:** Defines root agent persona and mandates plain text output without markdown.
 - **`cli`:** Output streaming visibility controls (`show_tool_call`, `show_tool_result`, `show_thinking`).
 - **`commands`:** Configurable custom slash command shortcuts in the REPL (e.g., `/review`, `/summarize`). Supports optional `{args}` placeholders or context appending.
-- **`agents`:** Array of specialist sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`) invoked via `transfer_to_agent`.
+- **`agents`:** Array of specialist sub-agents (`researcher`, `coder`, `reviewer`, `tester`, `media`) invoked via `transfer_to_agent`. Supports per-agent `provider` and `model` overrides for heterogeneous model routing.
 - **`workspace`:** `allowed_paths` array and `read_only` boolean enforced by `WorkspaceGuard`.
 - **`media`:** `enabled` flag controlling access to Gemini image, TTS, music, and video tools.
 - **`mcpServers`:** Stdio command subprocesses or streamable HTTP remote MCP toolsets.
@@ -117,6 +119,7 @@ Interactive REPL commands in `nami chat`:
 - `/skills` — List auto-loaded skills from `.skills/`.
 - `/grill` — Start/compile an architectural requirements interview into `user:grill_<topic>.md`.
 - `/plan` — Generate a structured implementation plan in `user:plan_<topic>.md`.
-- `/goal` — Run autonomous goal loop with deterministic shell or natural language verification.
+- `/goal` — Run autonomous goal loop with deterministic shell/evaluator check, with optional `--skill <name>` automated synthesis.
+- `/swarm` — Run autonomous multi-agent pipeline (`--pipeline a,b,c`) with peer review iteration gates.
 - `/artifact` — Manage versioned deliverables (`list`/`ls`, `view`/`cat`, `versions`, `clean`/`clear`, `promote`).
 - Custom shortcuts defined in `nami.json` under `"commands"` (e.g., `/review`, `/summarize`, `/wiki`, `/check`, etc.).
