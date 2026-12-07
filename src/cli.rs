@@ -522,13 +522,183 @@ pub fn is_builtin_command(line: &str) -> bool {
             | "/goal"
             | "/swarm"
             | "/artifact"
+            | "/agent"
     )
+}
+
+/// Commands parsed from `/agent <subcommand>`.
+#[derive(Debug, PartialEq, Eq)]
+pub enum AgentCliCommand {
+    List,
+    Reload,
+    Add(crate::config::SubAgentConfig),
+    Help,
+}
+
+/// Tokenizes a string respecting quotes for CLI slash command arguments.
+pub fn tokenize_words_with_quotes(input: &str) -> anyhow::Result<Vec<String>> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_quote: Option<char> = None;
+    let mut chars = trimmed.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    current.push(next);
+                }
+            }
+            '"' | '\'' => {
+                if let Some(q) = in_quote {
+                    if q == c {
+                        in_quote = None;
+                    } else {
+                        current.push(c);
+                    }
+                } else {
+                    in_quote = Some(c);
+                }
+            }
+            ' ' | '\t' if in_quote.is_none() => {
+                if !current.is_empty() {
+                    tokens.push(current);
+                    current = String::new();
+                }
+            }
+            _ => current.push(c),
+        }
+    }
+    if let Some(q) = in_quote {
+        anyhow::bail!("Unterminated quote: missing closing {q}");
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    Ok(tokens)
+}
+
+/// Tokenizes `/agent [list|reload|add <name> "<instruction>" ...]`.
+pub fn tokenize_agent_args(input: &str) -> anyhow::Result<AgentCliCommand> {
+    let tokens = tokenize_words_with_quotes(input)?;
+    if tokens.is_empty() {
+        return Ok(AgentCliCommand::List);
+    }
+
+    match tokens[0].to_lowercase().as_str() {
+        "list" | "ls" => Ok(AgentCliCommand::List),
+        "reload" => Ok(AgentCliCommand::Reload),
+        "help" | "--help" | "-h" => Ok(AgentCliCommand::Help),
+        "add" | "new" | "create" => {
+            if tokens.len() < 2 {
+                anyhow::bail!(
+                    "Missing agent name. Usage: /agent add <name> \"<instruction>\" [--description \"<desc>\"] [--tools a,b,...]"
+                );
+            }
+            let name = tokens[1].clone();
+            let mut instruction: Option<String> = None;
+            let mut description: Option<String> = None;
+            let mut tools: Vec<crate::config::AgentTool> = Vec::new();
+            let mut provider: Option<String> = None;
+            let mut model: Option<String> = None;
+
+            let mut idx = 2;
+            while idx < tokens.len() {
+                let tok = &tokens[idx];
+                if tok == "--instruction" {
+                    idx += 1;
+                    if idx >= tokens.len() {
+                        anyhow::bail!("Missing value for --instruction");
+                    }
+                    instruction = Some(tokens[idx].clone());
+                } else if let Some(val) = tok.strip_prefix("--instruction=") {
+                    instruction = Some(val.to_string());
+                } else if tok == "--description" || tok == "--desc" {
+                    idx += 1;
+                    if idx >= tokens.len() {
+                        anyhow::bail!("Missing value for --description");
+                    }
+                    description = Some(tokens[idx].clone());
+                } else if let Some(val) = tok
+                    .strip_prefix("--description=")
+                    .or_else(|| tok.strip_prefix("--desc="))
+                {
+                    description = Some(val.to_string());
+                } else if tok == "--tools" {
+                    idx += 1;
+                    if idx >= tokens.len() {
+                        anyhow::bail!("Missing value for --tools");
+                    }
+                    for t in tokens[idx].split(',') {
+                        let t_trim = t.trim();
+                        if !t_trim.is_empty() {
+                            tools.push(crate::config::AgentTool::parse(t_trim)?);
+                        }
+                    }
+                } else if let Some(val) = tok.strip_prefix("--tools=") {
+                    for t in val.split(',') {
+                        let t_trim = t.trim();
+                        if !t_trim.is_empty() {
+                            tools.push(crate::config::AgentTool::parse(t_trim)?);
+                        }
+                    }
+                } else if tok == "--provider" {
+                    idx += 1;
+                    if idx >= tokens.len() {
+                        anyhow::bail!("Missing value for --provider");
+                    }
+                    provider = Some(tokens[idx].clone());
+                } else if let Some(val) = tok.strip_prefix("--provider=") {
+                    provider = Some(val.to_string());
+                } else if tok == "--model" {
+                    idx += 1;
+                    if idx >= tokens.len() {
+                        anyhow::bail!("Missing value for --model");
+                    }
+                    model = Some(tokens[idx].clone());
+                } else if let Some(val) = tok.strip_prefix("--model=") {
+                    model = Some(val.to_string());
+                } else if tok.starts_with('-') {
+                    anyhow::bail!("Unknown option: {tok}");
+                } else if instruction.is_none() {
+                    instruction = Some(tok.clone());
+                } else {
+                    anyhow::bail!("Unexpected argument: {tok}");
+                }
+                idx += 1;
+            }
+
+            let instruction = instruction.ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Missing instruction. Usage: /agent add <name> \"<instruction>\" [--description \"<desc>\"] [--tools a,b,...]"
+                )
+            })?;
+
+            Ok(AgentCliCommand::Add(crate::config::SubAgentConfig {
+                name,
+                description,
+                instruction,
+                tools,
+                provider,
+                model,
+                disabled: false,
+            }))
+        }
+        other => {
+            anyhow::bail!("Unknown /agent subcommand '{other}'. Available: list, add, reload, help")
+        }
+    }
 }
 
 /// Runs interactive REPL, reads lines from stdin and sends requests via NamiApiClient
 pub async fn run_repl(
     client: &mut NamiApiClient,
-    config: &crate::config::NamiConfig,
+    config: &mut crate::config::NamiConfig,
     artifacts: Option<std::sync::Arc<dyn adk_artifact::ArtifactService>>,
 ) -> anyhow::Result<()> {
     println!();
@@ -615,6 +785,7 @@ pub async fn run_repl(
             );
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
             println!("  /swarm    - Run autonomous peer-to-peer multi-agent swarm pipeline");
+            println!("  /agent    - Manage dynamic specialist agents (list, add, reload)");
             println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
             println!("  exit      - Exit Nami");
@@ -746,9 +917,7 @@ pub async fn run_repl(
                 Ok(Some(s)) => s,
                 Ok(None) => {
                     println!("Swarm Pipeline Commands:");
-                    println!(
-                        "  /swarm \"<task>\" [--pipeline a,b,c] [--max-rounds N]"
-                    );
+                    println!("  /swarm \"<task>\" [--pipeline a,b,c] [--max-rounds N]");
                     println!(
                         "                               - Start autonomous multi-agent swarm pipeline"
                     );
@@ -767,7 +936,12 @@ pub async fn run_repl(
                 }
             };
 
-            crate::swarm::run_swarm_pipeline(client, spec).await?;
+            if let Err(e) = crate::swarm::validate_swarm_spec(&spec, config) {
+                eprintln!("Error: {}\n", e);
+                continue;
+            }
+
+            crate::swarm::run_swarm_pipeline(client, config, spec).await?;
             continue;
         }
 
@@ -913,6 +1087,105 @@ pub async fn run_repl(
             continue;
         }
 
+        if trimmed == "/agent" || trimmed.starts_with("/agent ") {
+            let rest = trimmed.strip_prefix("/agent").unwrap().trim();
+            match tokenize_agent_args(rest) {
+                Ok(AgentCliCommand::Help) => {
+                    println!("Specialist Agent Management Commands:");
+                    println!(
+                        "  /agent list                      - List all registered specialist agents"
+                    );
+                    println!(
+                        "  /agent add <name> \"<instruction>\" [--description \"<desc>\"] [--tools a,b,...]"
+                    );
+                    println!(
+                        "                                   - Create dynamic specialist saved in .agents/<name>.json"
+                    );
+                    println!(
+                        "  /agent reload                    - Reload dynamic agents from .agents/"
+                    );
+                    println!("  /agent --help                    - Show this help message\n");
+                }
+                Ok(AgentCliCommand::List) => {
+                    println!(
+                        "Registered Specialist Agents ({} total):",
+                        config.agents.len()
+                    );
+                    for agent in &config.agents {
+                        let status = if agent.disabled { " [disabled]" } else { "" };
+                        let desc = agent.description.as_deref().unwrap_or(&agent.name);
+                        let tools_str = if agent.tools.is_empty() {
+                            "no tools".to_string()
+                        } else {
+                            agent
+                                .tools
+                                .iter()
+                                .map(|t| t.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        };
+                        let dynamic_file =
+                            std::path::Path::new(".agents").join(format!("{}.json", agent.name));
+                        let source = if dynamic_file.exists() {
+                            format!(".agents/{}.json", agent.name)
+                        } else {
+                            "nami.json".to_string()
+                        };
+                        println!(
+                            "  • {:<16} - {} [tools: {}] ({}){}",
+                            agent.name, desc, tools_str, source, status
+                        );
+                    }
+                    println!();
+                }
+                Ok(AgentCliCommand::Reload) => {
+                    match config.load_dynamic_agents(std::path::Path::new(".agents")) {
+                        Ok(count) => {
+                            println!(
+                                "🔄 Reloaded {count} dynamic agent(s) from .agents/ ({} enabled total).\n",
+                                config.enabled_agents().count()
+                            );
+                        }
+                        Err(e) => {
+                            eprintln!("Error reloading agents: {e}\n");
+                        }
+                    }
+                }
+                Ok(AgentCliCommand::Add(agent_cfg)) => {
+                    let name = agent_cfg.name.clone();
+                    let desc = agent_cfg.effective_description().to_string();
+                    let tools_str = if agent_cfg.tools.is_empty() {
+                        "none".to_string()
+                    } else {
+                        agent_cfg
+                            .tools
+                            .iter()
+                            .map(|t| t.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    };
+                    match config.save_dynamic_agent(std::path::Path::new(".agents"), agent_cfg) {
+                        Ok(path) => {
+                            println!(
+                                "✅ Dynamic specialist agent '{name}' created and registered!"
+                            );
+                            println!("   File:        {}", path.display());
+                            println!("   Description: {desc}");
+                            println!("   Tools:       {tools_str}");
+                            println!("   Available immediately in /swarm --pipeline {name},...\n");
+                        }
+                        Err(e) => {
+                            eprintln!("Error saving agent: {e}\n");
+                        }
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error: {}\n", e);
+                }
+            }
+            continue;
+        }
+
         if trimmed == "/skills" || trimmed.starts_with("/skills ") {
             match list_skills(std::path::Path::new(".")) {
                 Ok(lines) if lines.is_empty() => {
@@ -934,10 +1207,7 @@ pub async fn run_repl(
 
         let prompt_text = if let Some(expanded) = expand_custom_command(&config.commands, trimmed) {
             let cmd_name = trimmed.split_whitespace().next().unwrap_or("")[1..].to_string();
-            println!(
-                "⚡ Shortcut /{} -> {}\n",
-                cmd_name, &expanded
-            );
+            println!("⚡ Shortcut /{} -> {}\n", cmd_name, &expanded);
             expanded
         } else if trimmed.starts_with('/') && !is_builtin_command(trimmed) {
             eprintln!("Unknown command: {trimmed}. Type '/help' for available commands.\n");
@@ -1275,6 +1545,7 @@ mod tests {
         assert!(is_builtin_command("/plan"));
         assert!(is_builtin_command("/goal"));
         assert!(is_builtin_command("/swarm"));
+        assert!(is_builtin_command("/agent"));
         assert!(is_builtin_command("exit"));
         assert!(!is_builtin_command("/review"));
     }
@@ -1379,5 +1650,60 @@ mod tests {
         let lines = list_skills(std::path::Path::new("./this-path-does-not-exist"))
             .expect("missing root must not be an error");
         assert!(lines.is_empty(), "expected no skills: {lines:?}");
+    }
+
+    #[test]
+    fn test_tokenize_agent_args() {
+        // Defaults to List when empty or list/ls
+        assert_eq!(tokenize_agent_args("").unwrap(), AgentCliCommand::List);
+        assert_eq!(tokenize_agent_args("list").unwrap(), AgentCliCommand::List);
+        assert_eq!(tokenize_agent_args("ls").unwrap(), AgentCliCommand::List);
+
+        // Reload
+        assert_eq!(
+            tokenize_agent_args("reload").unwrap(),
+            AgentCliCommand::Reload
+        );
+
+        // Help
+        assert_eq!(
+            tokenize_agent_args("--help").unwrap(),
+            AgentCliCommand::Help
+        );
+        assert_eq!(tokenize_agent_args("help").unwrap(), AgentCliCommand::Help);
+
+        // Add
+        let cmd = tokenize_agent_args(
+            r#"add security_auditor "Audit for security vulnerabilities" --description "Security auditor" --tools devtools,wiki"#,
+        )
+        .unwrap();
+        match cmd {
+            AgentCliCommand::Add(agent) => {
+                assert_eq!(agent.name, "security_auditor");
+                assert_eq!(agent.instruction, "Audit for security vulnerabilities");
+                assert_eq!(agent.description.as_deref(), Some("Security auditor"));
+                assert_eq!(
+                    agent.tools,
+                    vec![
+                        crate::config::AgentTool::Devtools,
+                        crate::config::AgentTool::Wiki
+                    ]
+                );
+            }
+            other => panic!("expected Add, got {other:?}"),
+        }
+
+        // Add with equal signs
+        let cmd_eq =
+            tokenize_agent_args(r#"new doc_writer --instruction="Write clean docs" --tools=wiki"#)
+                .unwrap();
+        match cmd_eq {
+            AgentCliCommand::Add(agent) => {
+                assert_eq!(agent.name, "doc_writer");
+                assert_eq!(agent.instruction, "Write clean docs");
+                assert_eq!(agent.tools, vec![crate::config::AgentTool::Wiki]);
+            }
+            other => panic!("expected Add, got {other:?}"),
+        }
     }
 }

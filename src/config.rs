@@ -256,10 +256,60 @@ pub enum AgentTool {
     Media,
 }
 
+impl AgentTool {
+    /// String identifier for tool display and serializing
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            AgentTool::Search => "search",
+            AgentTool::WebFetch => "web_fetch",
+            AgentTool::Devtools => "devtools",
+            AgentTool::Filesystem => "filesystem",
+            AgentTool::Datetime => "datetime",
+            AgentTool::Weather => "weather",
+            AgentTool::Wiki => "wiki",
+            AgentTool::Artifacts => "artifacts",
+            AgentTool::Media => "media",
+        }
+    }
+
+    /// Parses an agent tool from common shorthand strings
+    pub fn parse(s: &str) -> anyhow::Result<Self> {
+        match s.trim().to_lowercase().as_str() {
+            "search" | "google_search" => Ok(AgentTool::Search),
+            "web_fetch" | "webfetch" | "fetch" => Ok(AgentTool::WebFetch),
+            "devtools" | "dev_tools" => Ok(AgentTool::Devtools),
+            "filesystem" | "fs" => Ok(AgentTool::Filesystem),
+            "datetime" | "date_time" => Ok(AgentTool::Datetime),
+            "weather" => Ok(AgentTool::Weather),
+            "wiki" => Ok(AgentTool::Wiki),
+            "artifacts" | "artifact" => Ok(AgentTool::Artifacts),
+            "media" => Ok(AgentTool::Media),
+            other => anyhow::bail!(
+                "Unknown tool '{other}'. Valid tools: search, web_fetch, devtools, filesystem, datetime, weather, wiki, artifacts, media"
+            ),
+        }
+    }
+}
+
+/// Sanitizes an agent name for filenames and identifier matching.
+pub fn slugify_agent_name(name: &str) -> String {
+    name.trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
 /// Defines a sub-agent entry under `agents` key
 ///
 /// Root agent delegates specialist tasks via `transfer_to_agent` using `name` as target
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubAgentConfig {
     /// Name passed to `transfer_to_agent` (must be unique among root and other sub-agents)
     pub name: String,
@@ -464,8 +514,9 @@ impl NamiConfig {
 
     pub fn load_from_file<P: AsRef<Path>>(path: P) -> anyhow::Result<Self> {
         let content = std::fs::read_to_string(path)?;
-        let config: NamiConfig = serde_json::from_str(&content)?;
+        let mut config: NamiConfig = serde_json::from_str(&content)?;
         config.validate()?;
+        let _ = config.load_dynamic_agents(Path::new(".agents"));
         Ok(config)
     }
 
@@ -525,6 +576,69 @@ impl NamiConfig {
     /// Enabled sub-agents (not `disabled`) in config order
     pub fn enabled_agents(&self) -> impl Iterator<Item = &SubAgentConfig> {
         self.agents.iter().filter(|a| !a.disabled)
+    }
+
+    /// Finds an enabled sub-agent by name.
+    pub fn find_agent(&self, name: &str) -> Option<&SubAgentConfig> {
+        self.enabled_agents().find(|a| a.name == name)
+    }
+
+    /// Loads dynamic sub-agents from a directory (defaulting to `.agents/`).
+    ///
+    /// Sub-agents loaded from JSON files are added or updated in `self.agents`.
+    pub fn load_dynamic_agents<P: AsRef<Path>>(&mut self, dir: P) -> anyhow::Result<usize> {
+        let dir = dir.as_ref();
+        if !dir.exists() || !dir.is_dir() {
+            return Ok(0);
+        }
+
+        let mut loaded = 0;
+        let entries = std::fs::read_dir(dir)?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("json")
+                && let Ok(content) = std::fs::read_to_string(&path)
+                && let Ok(agent) = serde_json::from_str::<SubAgentConfig>(&content)
+            {
+                self.add_or_update_agent(agent);
+                loaded += 1;
+            }
+        }
+        Ok(loaded)
+    }
+
+    /// Adds or updates a sub-agent in `self.agents`.
+    pub fn add_or_update_agent(&mut self, agent: SubAgentConfig) {
+        if let Some(existing) = self.agents.iter_mut().find(|a| a.name == agent.name) {
+            *existing = agent;
+        } else {
+            self.agents.push(agent);
+        }
+    }
+
+    /// Saves a sub-agent to the given directory as `<name>.json` and registers it in `self.agents`.
+    pub fn save_dynamic_agent<P: AsRef<Path>>(
+        &mut self,
+        dir: P,
+        agent: SubAgentConfig,
+    ) -> anyhow::Result<std::path::PathBuf> {
+        let dir = dir.as_ref();
+        std::fs::create_dir_all(dir)?;
+
+        let sanitized_name = slugify_agent_name(&agent.name);
+        if sanitized_name.is_empty() {
+            anyhow::bail!("Agent name cannot be empty");
+        }
+        if agent.instruction.trim().is_empty() {
+            anyhow::bail!("Agent instruction cannot be empty");
+        }
+
+        let file_path = dir.join(format!("{sanitized_name}.json"));
+        let json = serde_json::to_string_pretty(&agent)?;
+        std::fs::write(&file_path, json)?;
+
+        self.add_or_update_agent(agent);
+        Ok(file_path)
     }
 }
 
@@ -696,6 +810,12 @@ mod tests {
 
         // Missing description falls back to name
         assert_eq!(enabled[0].effective_description(), "researcher");
+
+        // find_agent returns only enabled agents
+        assert!(config.find_agent("researcher").is_some());
+        assert!(config.find_agent("coder").is_some());
+        assert!(config.find_agent("off").is_none());
+        assert!(config.find_agent("nonexistent").is_none());
     }
 
     /// Missing `agents` key must not error — returns empty list
@@ -715,7 +835,9 @@ mod tests {
 
     #[test]
     fn test_agent_provider_validation() {
-        let make_cfg = |p: &str| format!(r#"{{
+        let make_cfg = |p: &str| {
+            format!(
+                r#"{{
             "name": "n", "version": "1", "provider": "google", "model": "m",
             "system_instruction": "s",
             "workspace": {{ "allowed_paths": ["./"], "read_only": false }},
@@ -723,7 +845,9 @@ mod tests {
             "agents": [
                 {{ "name": "sub", "instruction": "i", "provider": "{p}" }}
             ]
-        }}"#);
+        }}"#
+            )
+        };
 
         let valid_json = make_cfg("ollama");
         let valid_config: NamiConfig = serde_json::from_str(&valid_json).unwrap();
@@ -732,7 +856,10 @@ mod tests {
         let invalid_json = make_cfg("unsupported_ai");
         let invalid_config: NamiConfig = serde_json::from_str(&invalid_json).unwrap();
         let err = invalid_config.validate().unwrap_err();
-        assert!(err.to_string().contains("unsupported provider 'unsupported_ai'"));
+        assert!(
+            err.to_string()
+                .contains("unsupported provider 'unsupported_ai'")
+        );
     }
 
     /// Missing `media` key must not error — uses defaults
@@ -835,5 +962,68 @@ mod tests {
             config.commands.get("review").unwrap(),
             "Inspect the codebase changes"
         );
+    }
+
+    #[test]
+    fn test_agent_tool_parse_and_as_str() {
+        assert_eq!(AgentTool::parse("search").unwrap(), AgentTool::Search);
+        assert_eq!(AgentTool::parse("devtools").unwrap(), AgentTool::Devtools);
+        assert_eq!(AgentTool::parse("wiki").unwrap(), AgentTool::Wiki);
+        assert_eq!(AgentTool::parse("web_fetch").unwrap(), AgentTool::WebFetch);
+        assert_eq!(AgentTool::parse("artifacts").unwrap(), AgentTool::Artifacts);
+        assert_eq!(AgentTool::parse("media").unwrap(), AgentTool::Media);
+        assert!(AgentTool::parse("unknown_tool").is_err());
+
+        assert_eq!(AgentTool::Search.as_str(), "search");
+        assert_eq!(AgentTool::Devtools.as_str(), "devtools");
+    }
+
+    #[test]
+    fn test_slugify_agent_name() {
+        assert_eq!(slugify_agent_name("Security Auditor"), "security_auditor");
+        assert_eq!(slugify_agent_name("Code-Reviewer_2"), "code-reviewer_2");
+        assert_eq!(slugify_agent_name("  specialist!  "), "specialist_");
+    }
+
+    #[test]
+    fn test_dynamic_agents_save_and_load() {
+        let temp_dir =
+            std::env::temp_dir().join(format!("nami_test_agents_{}", uuid::Uuid::new_v4()));
+        let json = r#"{
+            "name": "n", "version": "1", "provider": "p", "model": "m",
+            "system_instruction": "s",
+            "workspace": { "allowed_paths": ["./"], "read_only": false },
+            "storage": { "db_path": "./n.db", "wiki_dir": "./wiki" }
+        }"#;
+        let mut config: NamiConfig = serde_json::from_str(json).unwrap();
+
+        let new_agent = SubAgentConfig {
+            name: "runtime_expert".into(),
+            description: Some("Runtime specialist".into()),
+            instruction: "Perform runtime checks.".into(),
+            tools: vec![AgentTool::Devtools, AgentTool::Wiki],
+            provider: None,
+            model: None,
+            disabled: false,
+        };
+
+        // Save
+        let path = config.save_dynamic_agent(&temp_dir, new_agent).unwrap();
+        assert!(path.exists());
+        assert_eq!(config.agents.len(), 1);
+        assert!(config.find_agent("runtime_expert").is_some());
+
+        // Reload into a fresh config
+        let mut fresh_config = config.clone();
+        fresh_config.agents.clear();
+        assert_eq!(fresh_config.agents.len(), 0);
+
+        let loaded = fresh_config.load_dynamic_agents(&temp_dir).unwrap();
+        assert_eq!(loaded, 1);
+        assert_eq!(fresh_config.agents.len(), 1);
+        assert_eq!(fresh_config.agents[0].name, "runtime_expert");
+
+        // Clean up
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 }

@@ -155,7 +155,7 @@ async fn main() -> anyhow::Result<()> {
         }
     };
 
-    let config = NamiConfig::load_default()?;
+    let mut config = NamiConfig::load_default()?;
 
     match cli_args.command {
         Command::Help => {
@@ -204,10 +204,13 @@ async fn main() -> anyhow::Result<()> {
             )?;
             let addr = format!("{}:{}", effective_host, effective_port);
             tracing::info!("🚀 Starting Nami Axum HTTP server on http://{}", addr);
+            println!("🚀 Starting Nami Axum HTTP server on http://{}", addr);
 
             let listener = tokio::net::TcpListener::bind(&addr).await?;
             tracing::info!("✅ Nami API & Web UI ready at http://{}/ui/", addr);
+            println!("✅ Nami API & Web UI ready at http://{}/ui/", addr);
             tracing::info!("🔄 Durable background runs (/api/runs) & Cron (/api/cron) enabled");
+            println!("🔄 Durable background runs (/api/runs) & Cron (/api/cron) enabled");
             axum::serve(listener, app).await?;
             if let Some(mcp) = mcp_manager {
                 let _ = mcp.shutdown().await;
@@ -235,7 +238,7 @@ async fn main() -> anyhow::Result<()> {
 
             match cli_args.command {
                 Command::Chat => {
-                    cli::run_repl(&mut client, &config, artifact_service.clone()).await?;
+                    cli::run_repl(&mut client, &mut config, artifact_service.clone()).await?;
                 }
                 Command::Ask(text) => {
                     let response = client.run_stream(&text).await?;
