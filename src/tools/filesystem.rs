@@ -32,6 +32,10 @@ pub struct ListFilesParams {
     pub pattern: Option<String>,
 }
 
+/// Maximum combined output size (bytes) before execute_command automatically
+/// saves the complete log to an artifact to prevent context window overflow.
+pub const AUTO_CMD_ARTIFACT_THRESHOLD: usize = 4_000;
+
 #[derive(JsonSchema, Serialize, Deserialize)]
 pub struct ExecuteCommandParams {
     /// Shell command to execute (e.g. "cargo check", "git status", "cargo test").
@@ -46,7 +50,7 @@ pub struct ExecuteCommandParams {
 pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
     let exec_tool = FunctionTool::new(
         "execute_command",
-        "Execute a terminal shell command inside the workspace and return stdout, stderr, and exit code. Supports saving the log to an artifact via save_as_artifact.",
+        "Execute a terminal shell command inside the workspace and return stdout, stderr, and exit code. Large outputs automatically spill over to the artifact store, or specify save_as_artifact explicitly.",
         move |ctx, args| {
             let g = guard.clone();
             async move {
@@ -102,8 +106,10 @@ pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
                 let stdout = String::from_utf8_lossy(&output.stdout).to_string();
                 let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                 let exit_code = output.status.code().unwrap_or(-1);
+                let explicit_artifact = args.get("save_as_artifact").and_then(|v| v.as_str());
 
-                if let Some(art_name) = args.get("save_as_artifact").and_then(|v| v.as_str())
+                // 1. Explicit save_as_artifact requested by caller
+                if let Some(art_name) = explicit_artifact
                     && let Some(store) = ctx.artifacts()
                 {
                     let full_log = format!("Command: {}\nExit Code: {}\n\n--- STDOUT ---\n{}\n\n--- STDERR ---\n{}", cmd_str, exit_code, stdout, stderr);
@@ -117,6 +123,40 @@ pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
                             "bytes": full_log.len(),
                             "stdout_preview": if stdout.len() > 300 { format!("{}...", &stdout[..300]) } else { stdout },
                             "note": "Command output log saved as artifact in the versioned store."
+                        }));
+                    }
+                }
+
+                // 2. Auto-spillover: If output exceeds threshold and artifact store is available,
+                // automatically offload full log to an artifact to protect the LLM context window.
+                let combined_len = stdout.len() + stderr.len();
+                if explicit_artifact.is_none()
+                    && combined_len > AUTO_CMD_ARTIFACT_THRESHOLD
+                    && let Some(store) = ctx.artifacts()
+                {
+                    let auto_art_name = format!("cmd_log_{}.txt", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+                    let full_log = format!("Command: {}\nExit Code: {}\n\n--- STDOUT ---\n{}\n\n--- STDERR ---\n{}", cmd_str, exit_code, stdout, stderr);
+                    let part = adk_rust::Part::text_part(&full_log);
+                    if let Ok(ver) = store.save(&auto_art_name, &part).await {
+                        let stdout_preview = if stdout.len() > 1000 {
+                            format!("{}...\n[Truncated: full output saved to artifact]", &stdout[..1000])
+                        } else {
+                            stdout
+                        };
+                        let stderr_preview = if stderr.len() > 1000 {
+                            format!("{}...\n[Truncated: full output saved to artifact]", &stderr[..1000])
+                        } else {
+                            stderr
+                        };
+                        return Ok(json!({
+                            "success": output.status.success(),
+                            "exit_code": exit_code,
+                            "stdout": stdout_preview,
+                            "stderr": stderr_preview,
+                            "auto_saved_artifact": auto_art_name,
+                            "version": ver,
+                            "bytes": full_log.len(),
+                            "note": "Command output exceeded 4,000 bytes and was automatically saved as an artifact in the versioned store."
                         }));
                     }
                 }
@@ -354,5 +394,134 @@ mod tests {
         assert!(res.get("error").is_some());
         let err = res["error"].as_str().unwrap();
         assert!(err.contains("Read-Only mode"));
+    }
+
+    use adk_rust::async_trait;
+
+    struct MockArtifactContext {
+        store: Arc<dyn adk_rust::Artifacts>,
+    }
+
+    #[async_trait]
+    impl adk_rust::ReadonlyContext for MockArtifactContext {
+        fn invocation_id(&self) -> &str {
+            "inv-1"
+        }
+        fn agent_name(&self) -> &str {
+            "test"
+        }
+        fn user_id(&self) -> &str {
+            "user"
+        }
+        fn app_name(&self) -> &str {
+            "nami"
+        }
+        fn session_id(&self) -> &str {
+            "sess-1"
+        }
+        fn branch(&self) -> &str {
+            ""
+        }
+        fn user_content(&self) -> &adk_rust::Content {
+            unimplemented!()
+        }
+    }
+
+    #[async_trait]
+    impl adk_rust::CallbackContext for MockArtifactContext {
+        fn artifacts(&self) -> Option<Arc<dyn adk_rust::Artifacts>> {
+            Some(Arc::clone(&self.store))
+        }
+    }
+
+    #[async_trait]
+    impl adk_rust::ToolContext for MockArtifactContext {
+        fn function_call_id(&self) -> &str {
+            "call-1"
+        }
+        fn actions(&self) -> adk_rust::EventActions {
+            Default::default()
+        }
+        fn set_actions(&self, _: adk_rust::EventActions) {}
+        async fn search_memory(&self, _query: &str) -> adk_rust::Result<Vec<adk_rust::MemoryEntry>> {
+            Ok(vec![])
+        }
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_save_as_artifact_explicit() {
+        use adk_artifact::{InMemoryArtifactService, ScopedArtifacts};
+
+        let guard = WorkspaceGuard::new(vec![std::path::PathBuf::from("./")], false).unwrap();
+        let exec_tool = create_execute_command_tool(guard);
+
+        let service = Arc::new(InMemoryArtifactService::new());
+        let store: Arc<dyn adk_rust::Artifacts> = Arc::new(ScopedArtifacts::new(
+            service,
+            "nami".to_string(),
+            "user".to_string(),
+            "sess-1".to_string(),
+        ));
+        let ctx = Arc::new(MockArtifactContext {
+            store: Arc::clone(&store),
+        });
+
+        let res = exec_tool
+            .execute(
+                ctx,
+                json!({
+                    "command": "echo test_artifact_explicit",
+                    "save_as_artifact": "explicit_log.txt"
+                }),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(res["artifact"], "explicit_log.txt");
+        assert_eq!(res["version"], 1);
+        let loaded = store.load("explicit_log.txt").await.unwrap();
+        let text = loaded.text().expect("artifact text");
+        assert!(text.contains("test_artifact_explicit"));
+    }
+
+    #[tokio::test]
+    async fn test_execute_command_auto_spillover_large_output() {
+        use adk_artifact::{InMemoryArtifactService, ScopedArtifacts};
+
+        let guard = WorkspaceGuard::new(vec![std::path::PathBuf::from("./")], false).unwrap();
+        let exec_tool = create_execute_command_tool(guard);
+
+        let service = Arc::new(InMemoryArtifactService::new());
+        let store: Arc<dyn adk_rust::Artifacts> = Arc::new(ScopedArtifacts::new(
+            service,
+            "nami".to_string(),
+            "user".to_string(),
+            "sess-1".to_string(),
+        ));
+        let ctx = Arc::new(MockArtifactContext {
+            store: Arc::clone(&store),
+        });
+
+        #[cfg(target_os = "windows")]
+        let cmd = "for /L %i in (1,1,160) do @echo line_%i_padding_padding_padding_padding_padding";
+        #[cfg(not(target_os = "windows"))]
+        let cmd = "for i in $(seq 1 160); do echo line_${i}_padding_padding_padding_padding_padding; done";
+
+        let res = exec_tool
+            .execute(ctx, json!({ "command": cmd }))
+            .await
+            .unwrap();
+
+        assert_eq!(res["success"], true);
+        assert!(
+            res.get("auto_saved_artifact").is_some(),
+            "Expected auto_saved_artifact when output exceeds threshold: {:?}",
+            res
+        );
+        let art_name = res["auto_saved_artifact"].as_str().unwrap();
+        let loaded = store.load(art_name).await.unwrap();
+        let text = loaded.text().expect("artifact text");
+        assert!(text.contains("line_1"));
+        assert!(text.contains("line_150"));
     }
 }

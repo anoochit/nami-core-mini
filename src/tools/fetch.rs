@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
 
+/// Maximum extracted content size (bytes) before web_fetch automatically
+/// saves the full page to an artifact to prevent context window overflow.
+pub const AUTO_FETCH_ARTIFACT_THRESHOLD: usize = 15_000;
+
 /// Parameters for `web_fetch`
 #[derive(JsonSchema, Serialize, Deserialize, Debug)]
 pub struct WebFetchParams {
@@ -193,6 +197,7 @@ pub fn create_web_fetch_tool() -> Arc<dyn Tool> {
                                 extracted.clone()
                             };
 
+                            // 1. Explicit save_as_artifact requested by caller
                             if let Some(ref art_name) = params.save_as_artifact
                                 && let Some(store) = ctx.artifacts()
                             {
@@ -206,6 +211,29 @@ pub fn create_web_fetch_tool() -> Arc<dyn Tool> {
                                         "bytes": extracted.len(),
                                         "preview": if content.len() > 300 { format!("{}...", &content[..300]) } else { content },
                                         "note": "Web page content saved as artifact in the versioned store."
+                                    }));
+                                }
+                            }
+
+                            // 2. Auto-spillover: If extracted content exceeds threshold and artifact store is available,
+                            // automatically offload the full page to an artifact while returning bounded preview.
+                            if params.save_as_artifact.is_none()
+                                && extracted.len() > AUTO_FETCH_ARTIFACT_THRESHOLD
+                                && let Some(store) = ctx.artifacts()
+                            {
+                                let auto_art_name = format!("fetch_{}.txt", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+                                let part = adk_rust::Part::text_part(&extracted);
+                                if let Ok(ver) = store.save(&auto_art_name, &part).await {
+                                    return Ok(json!({
+                                        "url": url,
+                                        "status": status,
+                                        "content": content,
+                                        "content_length": content.len(),
+                                        "truncated": truncated,
+                                        "auto_saved_artifact": auto_art_name,
+                                        "version": ver,
+                                        "bytes": extracted.len(),
+                                        "note": "Web page content exceeded 15KB and full content was automatically saved as an artifact in the versioned store."
                                     }));
                                 }
                             }
@@ -259,5 +287,9 @@ mod tests {
     fn test_web_fetch_tool_rejects_non_http() {
         let tool = create_web_fetch_tool();
         assert_eq!(tool.name(), "web_fetch");
+        let schema = tool.parameters_schema().expect("schema must exist");
+        let props = schema.get("properties").and_then(|p| p.get("save_as_artifact"));
+        assert!(props.is_some(), "save_as_artifact should be in parameters schema");
+        assert_eq!(AUTO_FETCH_ARTIFACT_THRESHOLD, 15_000);
     }
 }
