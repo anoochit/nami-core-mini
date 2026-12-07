@@ -299,8 +299,8 @@ it should never be one forgotten config key away from running.
 ## 10. The Skill That Ties It Together
 
 Tools give capability; `.skills/multimodal-pipeline/SKILL.md` gives the procedure — five
-steps: decompose the script into 3–6 scenes, batch-generate every asset in one response, add
-motion with `reference_image_path`, assemble with ffmpeg, report artifact names.
+steps: decompose the script into 3–5 scenes, batch-generate every asset in one response, add
+motion with `reference_image`, assemble with ffmpeg, report artifact names.
 
 Two rules from it are worth quoting because they encode everything above:
 
@@ -314,9 +314,10 @@ That second one is why the manifest exists.
 
 - **No duration control on music.** Lyria returns ~30 s and `durationSeconds` is rejected
   with a 400. Style is tuned through the prompt; length is not tunable at all.
-- **Aspect ratio and duration on video are hints.** Prompted, not enforced.
-- **TTS emotion is a prefix.** `emotion` becomes `"Deliver the following text in a {} tone."`
-  prepended to your text — there is no dedicated parameter.
+- **Aspect ratio and duration on video are validated before prompt hints.** Duration must be
+  `4`, `6`, or `8` seconds, and aspect ratio must be `"16:9"` or `"9:16"`.
+- **TTS emotion is a prefix.** `emotion` becomes `"{emotion}: {text}"` — there is no
+  dedicated model parameter.
 - **MP3 conversion needs ffmpeg**, on `PATH`, at call time.
 - **`src/media/mod.rs` still carries `#![allow(dead_code)]`** with a comment saying the API
   has no callers until later phases. That comment is now stale — the tools call it — but the

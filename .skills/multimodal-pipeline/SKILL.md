@@ -1,72 +1,61 @@
 ---
 name: multimodal-pipeline
-description: Generate multimedia content (image sets, voiceover audio, music tracks, short video clips, assembled final videos) as a pipeline - decompose a script into scenes, batch-generate assets in parallel, add motion with reference images, mix narration and music onto video with ffmpeg, and report artifact names. Use when the user asks for videos, image sets, voiceovers, music, slideshows, or story-driven media.
+description: Generate multimedia content (image sets, voiceover audio, music tracks, short video clips, assembled final videos) as an autonomous parallel pipeline - decompose scripts into scenes, batch-generate assets concurrently, add motion with reference images, mix narration and music onto video with ffmpeg, and report artifact names. Use when the user asks for videos, image sets, voiceovers, music, slideshows, or story-driven media.
 tags: [media, video, image, tts, music, generation, pipeline, assembly]
 ---
 
 # Multimodal Pipeline
 
-How to produce multimedia content (images, narration audio, background music,
-video) from a single topic or story using the tools `generate_image`,
-`generate_tts`, `generate_music`, `generate_video`, `assemble_audio_video`
-(requires `media.enabled` in nami.json and `media` in the sub-agent's `tools`).
+Produce multimedia content (images, narration audio, background music, video) from a single topic or story using `generate_image`, `generate_tts`, `generate_music`, `generate_video`, and `assemble_audio_video` (requires `media.enabled: true` in nami.json).
 
-## Steps
+## Execution Recipe (Turn by Turn)
 
-### 1. Script decomposition
+To achieve maximum concurrency and avoid sequential timeouts, execute the pipeline across distinct turns:
 
-- Split the story into 3-6 short, focused scenes. Each scene has:
-  - **visual prompt**: describe subject + action + lighting/mood + camera angle
-    clearly; say "static camera" when no camera movement is wanted (steadier
-    results)
-  - **narration**: one short sentence of voiceover text
-- English prompts work better for the image/video models
+### Turn 1: Script Decomposition & Asset Batching
+1. Split the story into 3 to 5 focused scenes.
+2. Select target aspect ratio: `"16:9"` (horizontal video/YouTube) or `"9:16"` (vertical shorts/reels/TikTok). Maintain this aspect ratio across all image and video tools.
+3. For each scene, specify:
+   - Visual prompt in English: subject + action + lighting/mood + camera angle (e.g. "static camera, wide shot").
+   - Narration: one concise sentence (10-20 words).
+4. **Batch all tool calls in a single response:**
+   - Call `generate_image` for scenes 1 through N (with consistent `aspect_ratio`).
+   - Call `generate_tts` for scenes 1 through N (with `text`, optional `voice_id` like Puck/Kore/Charon, and `emotion` like cheerful/dramatic).
+   - Call `generate_music` for background music (returns a fixed ~30s clip; tune via `prompt` and `style`).
+   *Because the media agent runs with parallel execution, all calls in this turn run concurrently.*
 
-### 2. Parallel asset generation
+### Turn 2: Motion Synthesis (Video Clips)
+1. Inspect the resulting image artifact names from Turn 1 (e.g. `run-<id>-image-1.png`).
+2. For scenes requiring motion, call `generate_video` concurrently in a single response:
+   - `prompt`: action and camera movement description.
+   - `reference_image`: the artifact name of that scene's image (used as the first frame).
+   - `aspect_ratio`: must match the images (`"16:9"` or `"9:16"` only).
+   - `duration_seconds`: must be strictly `4`, `6`, or `8` (default 8).
+   *Note: Video rendering takes 1-3 minutes per clip. Calling them concurrently in one turn prevents cumulative sequential waiting.*
 
-- Call `generate_image` and `generate_tts` for **every scene in a single
-  response** (include `generate_music` for background music - another tool that
-  runs in parallel). Media tools are marked concurrency-safe, and the sub-agent
-  uses parallel tool execution, so the calls really do run concurrently.
-- Background music: `generate_music` returns a fixed ~30 second clip (no
-  duration parameter) - tune the style through `style`/prompt; use it to open
-  the video or bridge scenes
-- Tools return **artifact name + version + metadata only** - keep the artifact
-  names for the next step and never request the data again as base64/bytes
+### Turn 3: Multi-Scene Assembly
+Combine the produced clips and audio into a unified MP4 via `assemble_audio_video`:
+- `video`: comma-separated list of scene video artifacts in playback order (e.g. `"run-a-video-1.mp4, run-b-video-1.mp4, run-c-video-1.mp4"`).
+- `audio`: comma-separated list of voiceover audio artifacts matching scene order (e.g. `"run-d-speech-1.wav, run-e-speech-1.wav, run-f-speech-1.wav"`).
+- `music`: background music track artifact (e.g. `"run-g-music-1.mp3"`).
+- `music_volume`: set between `0.2` and `0.3` to duck music under narration (`1.0` if music-only).
+- `keep_video_audio`: set `false` unless original video clip audio should remain in the mix.
+*The total video duration acts as the master clock. Narration and ducked music are automatically padded or trimmed to match.*
 
-### 3. Motion synthesis
+### Turn 4: Deliverables & Status Report
+Present the deliverables back to the caller:
+- List every final artifact name, version, file size, duration, and the local exported path under `media/` (e.g. `media/run-<id>-assembled-1.mp4`).
+- Comply strictly with Nami's plain-text output policy (no markdown tables, backticks, bold, or bullet syntax in conversation replies).
 
-- For scenes that need motion, call `generate_video` with
-  `reference_image` = the artifact name of that scene's image (it becomes the
-  first frame of the clip)
-- Clips are 4-8 seconds - `duration_seconds`/`aspect_ratio` are prompt hints,
-  not hard model parameters
-- Each clip takes minutes to render - call several clips in one response so
-  they run in parallel (or skip this step when unnecessary)
+## Critical Tool Constraints & Edge Cases
 
-### 4. Multi-scene assembly into final video
-
-- Combine all scenes into the final video using `assemble_audio_video`:
-  - `video`: single clip artifact name, or a **comma-separated list of scene video artifacts in sequence** (e.g. `"run-<id>-video-1.mp4, run-<id>-video-2.mp4, run-<id>-video-3.mp4"`). The tool automatically concatenates the video clips in order via ffmpeg.
-  - `audio`: single narration artifact, or a **comma-separated list of scene voiceover audio artifacts in sequence** (e.g. `"run-<id>-speech-1.wav, run-<id>-speech-2.wav, run-<id>-speech-3.wav"`). The tool automatically concatenates and aligns the voiceovers to match the scenes.
-  - `music`: background music track artifact (from `generate_music`, e.g. `"run-<id>-music-1.mp3"`).
-  - `music_volume`: 0.0-1.0; keep music quiet (0.2-0.4) when narration is present.
-  - `keep_video_audio`: true to retain the clips' original audio in the final mix.
-- The combined video duration is the master clock: background music is ducked under narration and trimmed to match the total duration.
-- Requires ffmpeg installed locally; the final assembled MP4 is saved to the artifact store and automatically exported to `media/` for instant playback.
-
-### 5. Deliverables
-
-- Report the artifact name of every output + metadata (version, size, duration, exported file path) to the caller.
-- Every call also stores a `run-<id>-manifest.json` artifact listing its inputs/outputs for traceability.
-- To export any video or asset to a custom path, use `/artifact export <name> [target_path]`.
-- To regenerate a single scene: call the tool again for that scene only - no need to rebuild the others.
-
-## Constraints
-
-- Never put media base64/bytes into the conversation context - reference outputs
-  by artifact name only
-- If a tool returns an error, fix the prompt and re-run only the failed scene
-- Voiceover: `generate_tts` takes `emotion` as an English prefix (e.g.
-  "Cheerful and fast-paced:"), `voice_id` when specified, and `output_format`
-  ("wav" default, "mp3" converted locally - needs ffmpeg)
+1. **Aspect Ratio Compatibility:**
+   - `generate_video` accepts ONLY `"16:9"` or `"9:16"`. Never use `1:1`, `4:3`, or `21:9` for images intended as reference frames for video generation.
+2. **Video Durations:**
+   - `duration_seconds` in `generate_video` accepts ONLY `4`, `6`, or `8`. Any other integer causes a validation error.
+3. **Assembly Inputs:**
+   - `assemble_audio_video` requires MP4 video clips. Image artifacts cannot be passed directly to the `video` parameter.
+4. **Context Cleanliness:**
+   - Tools return artifact names and metadata. Never request, inspect, or paste raw binary bytes or base64 into conversation turns.
+5. **Partial Failure Recovery:**
+   - If an individual tool call fails (e.g. safety block or transient error), re-run only that specific failed scene with an adjusted prompt. Do not regenerate already successful assets.

@@ -53,30 +53,35 @@ Following the auto-loaded `.skills/multimodal-pipeline/SKILL.md`:
    - `generate_tts` (Narration text for Scene 1, 2, and 3 using voices like `Puck` or `Aoede`).
    - `generate_music` (Background track: "lo-fi energetic synthwave rhythm, 110 bpm").
 3. **Motion Generation via `generate_video`**:
-   The agent passes the generated image artifact name as `reference_image` to `generate_video` to produce dynamic 5-second camera movements and visual effects.
+   The agent passes the generated image artifact name as `reference_image` to `generate_video` to produce dynamic camera movements and visual effects (strictly `4`, `6`, or `8` seconds, matching the image aspect ratio).
 4. **Assembly via `assemble_audio_video`**:
-   The agent invokes FFmpeg to mix narration audio, duck the background music, align the video streams, and produce `final_cut.mp4`.
+   The agent invokes FFmpeg to mix narration audio, duck the background music, concatenate multi-scene video streams, and produce the assembled video.
 
 ---
 
 ## Step 2: Inspecting Output Deliverables
 
-Nami adheres strictly to the Plain Text Policy. The model never dumps base64 binary chunks into the conversation stream. Instead, it reports concise artifact names and file sizes:
+Nami adheres strictly to the Plain Text Policy. The model never dumps base64 binary chunks into the conversation stream. Instead, it reports concise artifact names, durations, and file paths:
 
 ```text
 Generated media assets saved to the artifact store:
-- run-3f2a9c11-image-1.png (1920x1080, 2.1 MB)
-- run-3f2a9c11-speech-1.wav (34.2s, 5.8 MB)
-- run-3f2a9c11-music-1.mp3 (30.0s, 720 KB)
-- run-3f2a9c11-video-1.mp4 (5.0s, 4.3 MB)
-- run-3f2a9c11-assembled-1.mp4 (34.2s, 18.5 MB)
+- run-3f2a9c11-image-1.png (1920x1080, 2.1 MB) -> media/run-3f2a9c11-image-1.png
+- run-3f2a9c11-speech-1.wav (34.2s, 5.8 MB) -> media/run-3f2a9c11-speech-1.wav
+- run-3f2a9c11-music-1.mp3 (30.0s, 720 KB) -> media/run-3f2a9c11-music-1.mp3
+- run-3f2a9c11-video-1.mp4 (8.0s, 4.3 MB) -> media/run-3f2a9c11-video-1.mp4
+- run-3f2a9c11-assembled-1.mp4 (34.2s, 18.5 MB) -> media/run-3f2a9c11-assembled-1.mp4
 - run-3f2a9c11-manifest.json (Run execution record and timings)
 ```
 
 ### Where the Video Files Live on Disk
 
-1. **Artifact Store (Permanent)**:
-   All generated media outputs are stored as versioned binary artifacts under `storage.artifacts_dir` (default: `./artifacts/`):
+1. **Auto-Exported Output Directory (Instant Playback)**:
+   By default (`media.auto_export: true`), every generated media asset is automatically exported to `./media/` as soon as it is generated:
+   `./media/run-3f2a9c11-assembled-1.mp4`
+   You can play or edit this file immediately with your standard desktop media player.
+
+2. **Artifact Store (Durable & Versioned)**:
+   All generated media outputs are preserved as versioned binary artifacts under `storage.artifacts_dir` (default: `./artifacts/`):
    ```text
    artifacts/<app_name>/<user_id>/<session_id>/<artifact_name>/v1.json
    ```
@@ -84,17 +89,16 @@ Generated media assets saved to the artifact store:
    `artifacts/nami/user/ses_12345/run-3f2a9c11-assembled-1.mp4/v1.json`
    Inside `v1.json`, the video binary data is safely serialized with crash-safe atomic versioning.
 
-2. **Transient Scratch Directory**:
+3. **Transient Scratch Directory**:
    During generation and FFmpeg assembly, temporary files are staged in `media.output_dir/.scratch/<run_id>/` (default `./media/.scratch/<run_id>/`). This directory is automatically wiped after the tool call finishes.
 
-3. **Downloading the Raw Video (`.mp4`) File**:
-   To export the binary video file from the artifact store:
+4. **Downloading or Exporting Artifacts**:
+   - **Via Local File**: Open `./media/<artifact_name>` directly.
+   - **Via REPL Export**: Use `/artifact export <name> [target_path]` (e.g. `/artifact export run-3f2a9c11-assembled-1.mp4 ./output.mp4`).
    - **Via HTTP REST API**:
      ```bash
      curl "http://127.0.0.1:8080/api/sessions/nami/user/<session_id>/artifacts/run-3f2a9c11-assembled-1.mp4" -o final_video.mp4
      ```
-   - **Via REPL**:
-     Check the list of media outputs with `/artifact list` or inspect the parameters and timings with `/artifact view run-3f2a9c11-manifest.json`.
 
 ---
 
