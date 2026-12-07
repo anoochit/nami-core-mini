@@ -1,6 +1,6 @@
 # Wiki Curator Skill Guidelines
 
-Guidelines and best practices for managing and maintaining wiki documentation.
+Guidelines and procedures for managing and maintaining wiki documentation.
 
 ## Guidelines
 
