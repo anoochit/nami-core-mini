@@ -13,6 +13,8 @@ pub struct WebFetchParams {
     pub max_length: Option<usize>,
     /// Return raw HTML if true; default is false (converts HTML to plain readable text)
     pub raw_html: Option<bool>,
+    /// Optional artifact name to save the full web page content to (e.g. 'article.md')
+    pub save_as_artifact: Option<String>,
 }
 
 /// Converts raw HTML string into clean, readable plain text by removing tags, script/style blocks,
@@ -134,8 +136,8 @@ pub fn html_to_text(html: &str) -> String {
 pub fn create_web_fetch_tool() -> Arc<dyn Tool> {
     let tool = FunctionTool::new(
         "web_fetch",
-        "Fetch content from a web page URL over HTTP/HTTPS. By default converts HTML to plain text. Returns the web page content and metadata.",
-        |_ctx, args| async move {
+        "Fetch content from a web page URL over HTTP/HTTPS. By default converts HTML to plain text. Returns the web page content and metadata. Supports saving to an artifact via save_as_artifact.",
+        |ctx, args| async move {
             let params: WebFetchParams = match serde_json::from_value(args) {
                 Ok(p) => p,
                 Err(e) => return Ok(json!({ "error": format!("Invalid arguments: {e}") })),
@@ -188,8 +190,25 @@ pub fn create_web_fetch_tool() -> Arc<dyn Tool> {
                             let content: String = if truncated {
                                 extracted.chars().take(max_length).collect::<String>() + "\n...[Truncated]"
                             } else {
-                                extracted
+                                extracted.clone()
                             };
+
+                            if let Some(ref art_name) = params.save_as_artifact
+                                && let Some(store) = ctx.artifacts()
+                            {
+                                let part = adk_rust::Part::text_part(&extracted);
+                                if let Ok(ver) = store.save(art_name, &part).await {
+                                    return Ok(json!({
+                                        "url": url,
+                                        "status": status,
+                                        "artifact": art_name,
+                                        "version": ver,
+                                        "bytes": extracted.len(),
+                                        "preview": if content.len() > 300 { format!("{}...", &content[..300]) } else { content },
+                                        "note": "Web page content saved as artifact in the versioned store."
+                                    }));
+                                }
+                            }
 
                             Ok(json!({
                                 "url": url,

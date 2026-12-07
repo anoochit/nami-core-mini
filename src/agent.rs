@@ -2,8 +2,8 @@ use crate::config::{AgentTool, NamiConfig};
 use crate::mcp::load_mcp_manager;
 use crate::tools::{
     create_datetime_tool, create_execute_command_tool, create_filesystem_toolset,
-    create_media_toolset, create_search_tool, create_weather_tool, create_web_fetch_tool,
-    create_wiki_search_tool,
+    create_media_toolset, create_save_artifact_tool, create_search_tool, create_weather_tool,
+    create_web_fetch_tool, create_wiki_search_tool,
 };
 use crate::workspace::WorkspaceGuard;
 use adk_devtools::{DevToolset, Workspace};
@@ -158,7 +158,9 @@ pub async fn build_nami_agent(
                 AgentTool::Wiki => {
                     sub_builder.tool(create_wiki_search_tool(Arc::clone(&memory_service)))
                 }
-                AgentTool::Artifacts => sub_builder.tool(Arc::new(LoadArtifactsTool::new())),
+                AgentTool::Artifacts => sub_builder
+                    .tool(Arc::new(LoadArtifactsTool::new()))
+                    .tool(create_save_artifact_tool()),
                 // Media tools (Gemini image/TTS/video) — built from `media.*` in nami.json
                 // Returns empty vec when `media.enabled` is false (warned below)
                 AgentTool::Media => {
@@ -217,6 +219,7 @@ pub async fn build_nami_agent(
         .tool(create_search_tool())
         .tool(create_web_fetch_tool())
         .tool(Arc::new(LoadArtifactsTool::new()))
+        .tool(create_save_artifact_tool())
         // Local wiki knowledge base — indexed from `wiki/` by `NamiMemory::init` on boot.
         // Root always gets it: it costs no API key and grounds project-specific answers.
         .tool(create_wiki_search_tool(Arc::clone(&memory_service)))

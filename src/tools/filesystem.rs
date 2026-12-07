@@ -38,14 +38,16 @@ pub struct ExecuteCommandParams {
     pub command: String,
     /// Optional relative sub-directory path to execute the command in.
     pub path: Option<String>,
+    /// Optional artifact name to save the full stdout/stderr log to (e.g. 'build_output.log')
+    pub save_as_artifact: Option<String>,
 }
 
 /// Create standalone execute_command tool for DevTools integration without tool name collision
 pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
     let exec_tool = FunctionTool::new(
         "execute_command",
-        "Execute a terminal shell command inside the workspace and return stdout, stderr, and exit code.",
-        move |_ctx, args| {
+        "Execute a terminal shell command inside the workspace and return stdout, stderr, and exit code. Supports saving the log to an artifact via save_as_artifact.",
+        move |ctx, args| {
             let g = guard.clone();
             async move {
                 let cmd_str = match args.get("command").and_then(|v| v.as_str()) {
@@ -100,6 +102,24 @@ pub fn create_execute_command_tool(guard: WorkspaceGuard) -> Arc<dyn Tool> {
                 let stdout = String::from_utf8_lossy(&output.stdout).to_string();
                 let stderr = String::from_utf8_lossy(&output.stderr).to_string();
                 let exit_code = output.status.code().unwrap_or(-1);
+
+                if let Some(art_name) = args.get("save_as_artifact").and_then(|v| v.as_str())
+                    && let Some(store) = ctx.artifacts()
+                {
+                    let full_log = format!("Command: {}\nExit Code: {}\n\n--- STDOUT ---\n{}\n\n--- STDERR ---\n{}", cmd_str, exit_code, stdout, stderr);
+                    let part = adk_rust::Part::text_part(&full_log);
+                    if let Ok(ver) = store.save(art_name, &part).await {
+                        return Ok(json!({
+                            "success": output.status.success(),
+                            "exit_code": exit_code,
+                            "artifact": art_name,
+                            "version": ver,
+                            "bytes": full_log.len(),
+                            "stdout_preview": if stdout.len() > 300 { format!("{}...", &stdout[..300]) } else { stdout },
+                            "note": "Command output log saved as artifact in the versioned store."
+                        }));
+                    }
+                }
 
                 Ok(json!({
                     "success": output.status.success(),

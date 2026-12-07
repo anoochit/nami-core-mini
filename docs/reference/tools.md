@@ -41,8 +41,9 @@ Execute a terminal command inside the workspace and return stdout, stderr, and t
 | --------- | ---- | -------- | ------- |
 | `command` | string | yes | — |
 | `path` | string | no | `.` (working directory, must be inside the sandbox) |
+| `save_as_artifact` | string | no | Optional artifact name to save the full stdout/stderr log to (e.g. `build_output.log`) |
 
-Response: `{"success", "exit_code", "stdout", "stderr"}`.
+Response: `{"success", "exit_code", "stdout", "stderr"}` (or `{"artifact", "version", "bytes", "stdout_preview"}` when `save_as_artifact` is set).
 Limits: 600-second timeout (the child is killed on expiry); Windows runs `cmd /C`, Unix runs
 `sh -c`; the workspace must be writable — read-only mode returns
 `File editing is disabled because the workspace is in Read-Only mode`.
@@ -81,11 +82,13 @@ Fetch a page over HTTP(S) and convert HTML to plain text.
 | `url` | string | yes | — |
 | `max_length` | integer | no | `10000` (clamped to `100..=50000`) |
 | `raw_html` | boolean | no | `false` |
+| `save_as_artifact` | string | no | Optional artifact name to save the full web page content to (e.g. `article.md`) |
 
 Only `http://` and `https://` are accepted. Scripts and styles are stripped, block tags become line
-breaks, and long bodies end with `...[Truncated]`. 15-second HTTP timeout.
+breaks, and long bodies end with `...[Truncated]`. When `save_as_artifact` is set, the full extracted
+content is written to the versioned artifact store and metadata plus a preview are returned. 15-second HTTP timeout.
 
-## Knowledge tools
+## Knowledge & artifact tools
 
 ### `search_wiki` (`wiki`)
 
@@ -100,6 +103,17 @@ for project-specific questions.
 
 Response: `{"results": [{"text", "author"}], "count"}`. New wiki pages become searchable only after
 the next startup — see [grow-the-wiki.md](../how-to/grow-the-wiki.md).
+
+### `save_artifact` (`artifacts`, and always on the root agent)
+
+Save a text or Markdown deliverable as a versioned artifact in the artifact store (`adk-artifact`).
+
+| Parameter | Type | Required | Notes |
+| --------- | ---- | -------- | ----- |
+| `name` | string | yes | Artifact name (e.g. `research_topic.md`, `review_server.md`, `user:plan.md`) |
+| `content` | string | yes | Full text/Markdown content |
+
+Response: `{"success": true, "artifact": "<name>", "version": <version>, "bytes": <len>}`.
 
 ### `load_artifacts` (`artifacts`, and always on the root agent)
 
