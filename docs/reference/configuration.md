@@ -144,7 +144,7 @@ by configuration.
 | Key | Default | Aliases accepted | Meaning |
 | --- | ------- | ---------------- | ------- |
 | `user_id` | `user` | — | Single-user identity attached to every session and request context. |
-| `show_thinking` | `true` | `thinking` | Print the `🤔 thinking:` section. |
+| `show_thinking` | `true` | `thinking` | Request reasoning thoughts from the provider and print the `🤔 thinking:` section. |
 | `show_tool_call` | `true` | `tool_call`, `tool_calls`, `show_tool_calls` | Print `🔧 name(args)`. |
 | `show_tool_result` | `true` | `tool_result`, `tool_results`, `show_tool_results` | Print `✅ name` / `❌ name`. |
 | `show_answer` | `true` | `answer`, `answer_label`, `show_answer_label` | Print the `💬 answer:` header. |

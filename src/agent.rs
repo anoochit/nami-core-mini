@@ -32,7 +32,17 @@ pub struct NamiAgent {
 pub(crate) fn effective_temperature(config: &NamiConfig, model: &str) -> Option<f32> {
     let temperature = config.temperature?;
     let id = model.rsplit('/').next().unwrap_or(model);
-    if matches!(id, "gemini-3.6-flash" | "gemini-3.7-flash") {
+    if matches!(
+        id,
+        "gemini-3.6-flash"
+            | "gemini-3.7-flash"
+            | "gemini-3.8-flash"
+            | "gemini-4-carbon"
+            | "gemini-4-argon"
+            | "gemini-4-neon"
+            | "gemini-4-hydrogen"
+    ) || id.starts_with("gemini-4")
+    {
         eprintln!("⚠️  temperature is ignored for {id} — that model rejects sampling parameters");
         return None;
     }
@@ -284,9 +294,11 @@ pub fn build_model_with(
                 eprintln!("\n⚠️  Warning: ANTHROPIC_API_KEY not found in .env or the environment");
                 eprintln!("👉 Add ANTHROPIC_API_KEY to .env to use the Anthropic provider\n");
             }
-            Arc::new(AnthropicClient::new(AnthropicConfig::new(
-                &api_key, model_name,
-            ))?)
+            let mut anthropic_config = AnthropicConfig::new(&api_key, model_name);
+            if config.cli.display_options().show_thinking {
+                anthropic_config = anthropic_config.with_thinking(2048);
+            }
+            Arc::new(AnthropicClient::new(anthropic_config)?)
         }
         "ollama" => {
             use adk_rust::model::ollama::{OllamaConfig, OllamaModel};
@@ -312,7 +324,21 @@ pub fn build_model_with(
                 eprintln!("👉 Create .env from .env.example and add a real API key, e.g.:");
                 eprintln!("   cp .env.example .env\n");
             }
-            Arc::new(GeminiModel::new(&api_key, model_name)?)
+            let mut gemini = GeminiModel::new(&api_key, model_name)?;
+            if config.cli.display_options().show_thinking {
+                let id = model_name.rsplit('/').next().unwrap_or(model_name);
+                let thinking_config = if id.starts_with("gemini-2.5") {
+                    adk_gemini::ThinkingConfig::new()
+                        .with_thinking_budget(2048)
+                        .with_thoughts_included(true)
+                } else {
+                    adk_gemini::ThinkingConfig::new()
+                        .with_thinking_level(adk_gemini::ThinkingLevel::Low)
+                        .with_thoughts_included(true)
+                };
+                gemini = gemini.with_thinking_config(thinking_config);
+            }
+            Arc::new(gemini)
         }
     };
     Ok(model)
@@ -678,5 +704,14 @@ mod tests {
         // Anthropic override with mock key fallback
         let anthropic_model = build_model_with(&config, Some("anthropic"), Some("claude-3-opus"));
         assert!(anthropic_model.is_ok());
+
+        // With show_thinking true
+        config.cli.show_thinking = true;
+        let thinking_model = build_model(&config);
+        assert!(thinking_model.is_ok());
+
+        let anthropic_thinking =
+            build_model_with(&config, Some("anthropic"), Some("claude-3-opus"));
+        assert!(anthropic_thinking.is_ok());
     }
 }
