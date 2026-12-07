@@ -164,7 +164,7 @@ This keeps media generation completely consistent with the text artifact system:
 
 ## 6. Testing
 
-Five colocated tests in `src/artifact.rs` verify parsing, atomic storage, versioning, cross-session
+Six colocated tests in `src/artifact.rs` verify parsing, atomic storage, versioning, cross-session
 scoping, and wiki promotion:
 
 ```rust

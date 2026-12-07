@@ -261,6 +261,9 @@ fn tool_result_lines(name: &str, response: &Value) -> Vec<String> {
             if let Some(secs) = output.get("duration_seconds").and_then(Value::as_f64) {
                 meta.push(format!("{secs:.1}s"));
             }
+            if let Some(file) = output.get("file").and_then(Value::as_str) {
+                meta.push(format!("saved to {file}"));
+            }
             if meta.is_empty() {
                 lines.push(format!("  {artifact}"));
             } else {
@@ -784,6 +787,9 @@ pub async fn run_repl(
                         "  /artifact promote <name> <wiki_dst> - Promote artifact to wiki knowledge base"
                     );
                     println!(
+                        "  /artifact export <name> [target] [v] - Export artifact to file on disk"
+                    );
+                    println!(
                         "  /artifact clean <name>              - Remove every version of an artifact"
                     );
                     println!("  /artifact --help                    - Show this help message\n");
@@ -873,6 +879,29 @@ pub async fn run_repl(
                                     target.display()
                                 ),
                                 Err(e) => eprintln!("Error promoting artifact: {}\n", e),
+                            }
+                        }
+                        crate::artifact::ArtifactCommand::Export {
+                            src,
+                            target,
+                            version,
+                        } => {
+                            match crate::artifact::export_artifact(
+                                service.as_ref(),
+                                &scope,
+                                &src,
+                                target.as_deref(),
+                                version,
+                            )
+                            .await
+                            {
+                                Ok((path, bytes)) => println!(
+                                    "Successfully exported artifact `{}` -> `{}` ({}).\n",
+                                    src,
+                                    path.display(),
+                                    fmt_bytes(bytes)
+                                ),
+                                Err(e) => eprintln!("Error exporting artifact: {}\n", e),
                             }
                         }
                     }

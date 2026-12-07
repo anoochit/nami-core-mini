@@ -181,7 +181,7 @@ cargo run -- chat --url http://127.0.0.1:8080
 | `/plan` | Structured implementation plan → artifact `user:plan_<topic>.md` |
 | `/goal` | Autonomous loop verified by shell command/evaluator (`--skill` auto-synthesizes skills) |
 | `/swarm` | Autonomous multi-agent pipeline (`--pipeline a,b,c`) with peer review iteration gates |
-| `/artifact` | `list` (`ls`) · `view <name> [version]` (`cat`, `show`, `read`) · `versions <name>` · `promote <src> <wiki_dst>` · `clean <name>` (`clear`) |
+| `/artifact` | `list` (`ls`) · `view <name> [version]` (`cat`, `show`, `read`) · `versions <name>` · `export <name> [dst] [v]` (`dump`, `save`) · `promote <src> <wiki_dst>` · `clean <name>` (`clear`) |
 | `/help` | All commands, including custom shortcuts |
 | `exit` / `quit` | Leave the REPL (shuts the background server down) |
 
@@ -219,7 +219,7 @@ See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 ```bash
 cargo check      # fast compile check
 cargo clippy     # must pass with zero warnings
-cargo test       # 165 colocated tests (160 passed, 5 ignored) across the crate
+cargo test       # 168 colocated tests (163 passed, 5 ignored) across the crate
 ```
 
 Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,

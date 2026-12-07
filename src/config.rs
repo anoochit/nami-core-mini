@@ -388,9 +388,12 @@ pub struct MediaConfig {
     #[serde(default = "default_media_music_model")]
     pub music_model: String,
     /// Base directory for transient ffmpeg scratch dirs (`.scratch/<run_id>`, removed
-    /// after each run) — generated media itself is stored as artifacts, not here
+    /// after each run) and auto-exported media assets
     #[serde(default = "default_media_output_dir")]
     pub output_dir: PathBuf,
+    /// Whether to auto-export finished media files (.mp4, .png, .mp3, .wav) directly into `output_dir`
+    #[serde(default = "default_media_auto_export")]
+    pub auto_export: bool,
     /// Poll interval between video interaction checks (seconds)
     #[serde(default = "default_media_poll_interval_secs")]
     pub poll_interval_secs: u64,
@@ -420,6 +423,9 @@ fn default_media_music_model() -> String {
 fn default_media_output_dir() -> PathBuf {
     PathBuf::from("./media")
 }
+fn default_media_auto_export() -> bool {
+    true
+}
 fn default_media_poll_interval_secs() -> u64 {
     5
 }
@@ -437,6 +443,7 @@ impl Default for MediaConfig {
             video_model: default_media_video_model(),
             music_model: default_media_music_model(),
             output_dir: default_media_output_dir(),
+            auto_export: default_media_auto_export(),
             poll_interval_secs: default_media_poll_interval_secs(),
             timeout_secs: default_media_timeout_secs(),
         }
@@ -746,6 +753,7 @@ mod tests {
         assert_eq!(config.media.video_model, "gemini-omni-1.1-flash");
         assert_eq!(config.media.music_model, "lyria-3-clip-preview");
         assert_eq!(config.media.output_dir, PathBuf::from("./media"));
+        assert!(config.media.auto_export);
         assert_eq!(config.media.poll_interval_secs, 5);
         assert_eq!(config.media.timeout_secs, 600);
     }

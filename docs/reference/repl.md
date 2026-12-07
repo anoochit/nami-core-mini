@@ -102,6 +102,7 @@ When a reviewer specialist identifies issues, it emits `<revision>feedback</revi
 /artifact list                      Artifact names in this session (alias: ls)
 /artifact view <name> [version]     Preview artifact content (aliases: cat, show, read)
 /artifact versions <name>           Stored versions of an artifact
+/artifact export <name> [dst] [v]   Export artifact to a standalone file on disk (alias: dump, save)
 /artifact promote <name> <wiki_dst> Promote an artifact into the wiki knowledge base
 /artifact clean <name>              Remove every version of an artifact (alias: clear)
 /artifact --help                    Command help

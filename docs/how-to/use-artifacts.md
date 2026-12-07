@@ -86,6 +86,23 @@ A specialist writes with `write_file` when the target is a workspace path, or th
 service when the target is an artifact name — the grilling and planning commands use
 `save_text()` from `src/artifact.rs`.
 
+## Exporting artifacts to standalone files
+
+To export any artifact (such as a rendered video, image, audio track, or markdown report) to a standard file on disk:
+
+```text
+# Export to default media/ directory:
+/artifact export run-3f2a9c11-assembled-1.mp4
+
+# Export to a custom destination:
+/artifact export run-3f2a9c11-assembled-1.mp4 ./output/final_cut.mp4
+
+# Export an earlier version:
+/artifact export research_notes.md ./notes_v1.md 1
+```
+
+If the target path is omitted, the file is saved to `./media/<name>` (automatically created).
+
 ## Promote to the wiki
 
 Promotion moves durable findings into the knowledge base, where they are indexed on the next boot:

@@ -10,7 +10,7 @@
 //! If absent, the tool returns an error instructing installation without crashing the pipeline.
 
 use anyhow::{Context, bail};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Check if ffmpeg in PATH is usable (`ffmpeg -version` exits 0)
@@ -170,6 +170,60 @@ pub fn build_mp3_args(input: &Path, output: &Path) -> Vec<String> {
         "2".into(),
         output.display().to_string(),
     ]
+}
+
+/// Builds ffmpeg argv for concatenating multiple media files of the same format via concat demuxer.
+pub fn build_concat_demuxer_args(list_file: &Path, output: &Path, is_video: bool) -> Vec<String> {
+    let mut args: Vec<String> = vec![
+        "-hide_banner".into(),
+        "-y".into(),
+        "-f".into(),
+        "concat".into(),
+        "-safe".into(),
+        "0".into(),
+        "-i".into(),
+        list_file.display().to_string(),
+    ];
+    if is_video {
+        args.extend(vec!["-c".into(), "copy".into()]);
+    }
+    args.push(output.display().to_string());
+    args
+}
+
+/// Concatenates multiple media files into a single destination file.
+/// If `inputs` has 1 file, copies it directly to `output`.
+pub async fn concat_media_files(
+    inputs: &[PathBuf],
+    scratch_dir: &Path,
+    output: &Path,
+    is_video: bool,
+    timeout: Duration,
+    is_cancelled: impl Fn() -> bool,
+) -> anyhow::Result<()> {
+    if inputs.is_empty() {
+        bail!("no files to concatenate");
+    }
+    if inputs.len() == 1 {
+        std::fs::copy(&inputs[0], output)
+            .with_context(|| format!("failed to copy single file to {}", output.display()))?;
+        return Ok(());
+    }
+
+    let list_file = scratch_dir.join(format!(
+        "concat_{}.txt",
+        if is_video { "videos" } else { "audios" }
+    ));
+    let mut list_content = String::new();
+    for p in inputs {
+        let abs_or_rel = p.display().to_string().replace('\\', "/");
+        list_content.push_str(&format!("file '{abs_or_rel}'\n"));
+    }
+    std::fs::write(&list_file, list_content)
+        .with_context(|| format!("failed to write concat list {}", list_file.display()))?;
+
+    let args = build_concat_demuxer_args(&list_file, output, is_video);
+    run_ffmpeg(&args, timeout, is_cancelled).await
 }
 
 /// Execute ffmpeg with prepared args — polling every 300ms to check cancellation and timeout
@@ -411,6 +465,23 @@ mod tests {
     }
 
     /// stderr hint strips control chars + collapses into single line + truncates at 500 chars
+    #[test]
+    fn test_build_concat_demuxer_args() {
+        let list = PathBuf::from("list.txt");
+        let out = PathBuf::from("combined.mp4");
+        let args = build_concat_demuxer_args(&list, &out, true);
+        let s = args_str(&args);
+        assert!(s.contains("-f concat"));
+        assert!(s.contains("-safe 0"));
+        assert!(s.contains("-i list.txt"));
+        assert!(s.contains("-c copy"));
+        assert!(s.contains("combined.mp4"));
+
+        let audio_args = build_concat_demuxer_args(&list, &PathBuf::from("combined.wav"), false);
+        let audio_s = args_str(&audio_args);
+        assert!(!audio_s.contains("-c copy"));
+    }
+
     #[test]
     fn test_stderr_hint() {
         assert_eq!(stderr_hint(b""), "");

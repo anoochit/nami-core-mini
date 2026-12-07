@@ -39,17 +39,43 @@ fn manifest_name(run_id: &str) -> String {
     format!("run-{run_id}-manifest.json")
 }
 
+/// Resolves the auto-export directory from `MediaConfig` if auto-export is enabled.
+fn get_export_dir(cfg: &MediaConfig) -> Option<&Path> {
+    if cfg.auto_export {
+        Some(&cfg.output_dir)
+    } else {
+        None
+    }
+}
+
 /// Stores one binary output under `name` and returns its version.
+/// When `export_dir` is provided, also writes the binary to `export_dir/name`.
 async fn save_binary(
     store: &Arc<dyn Artifacts>,
     name: &str,
     mime_type: &str,
     data: Vec<u8>,
+    export_dir: Option<&Path>,
 ) -> std::result::Result<i64, String> {
-    store
-        .save(name, &Part::inline_data(mime_type, data))
+    let version = store
+        .save(name, &Part::inline_data(mime_type, data.clone()))
         .await
-        .map_err(|e| format!("cannot save artifact `{name}`: {e}"))
+        .map_err(|e| format!("cannot save artifact `{name}`: {e}"))?;
+
+    if let Some(dir) = export_dir {
+        if let Err(e) = std::fs::create_dir_all(dir) {
+            tracing::warn!("failed to create media output dir `{}`: {e}", dir.display());
+        } else {
+            let path = dir.join(name);
+            if let Err(e) = std::fs::write(&path, &data) {
+                tracing::warn!("failed to export media file `{}`: {e}", path.display());
+            } else {
+                tracing::info!("exported media file to `{}`", path.display());
+            }
+        }
+    }
+
+    Ok(version)
 }
 
 /// Stores the run manifest as an artifact — best effort, a trace failure must not
@@ -205,20 +231,25 @@ pub fn create_image_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                 match outcome {
                     Ok(images) => {
                         let mut outputs = Vec::new();
+                        let export_dir = get_export_dir(&cfg);
                         for (i, img) in images.iter().enumerate() {
                             let ext = image::extension_for_mime(&img.mime_type);
                             let name = artifact_name(&run_id, "image", i + 1, ext);
                             let bytes = img.data.len() as u64;
-                            match save_binary(&store, &name, &img.mime_type, img.data.clone()).await
+                            match save_binary(&store, &name, &img.mime_type, img.data.clone(), export_dir).await
                             {
                                 Ok(version) => {
                                     manifest.add_output(&name, &img.mime_type, bytes);
-                                    outputs.push(json!({
+                                    let mut out_obj = json!({
                                         "artifact": name,
                                         "version": version,
                                         "mime_type": img.mime_type,
                                         "bytes": bytes,
-                                    }));
+                                    });
+                                    if let Some(dir) = export_dir {
+                                        out_obj["file"] = json!(dir.join(&name).display().to_string());
+                                    }
+                                    outputs.push(out_obj);
                                 }
                                 Err(msg) => {
                                     manifest.finish_err(&msg);
@@ -375,17 +406,22 @@ async fn store_tts_clips(
             }
 
             let bytes = data.len() as u64;
-            let version = save_binary(store, &out_name, &out_mime, data).await?;
+            let export_dir = get_export_dir(cfg);
+            let version = save_binary(store, &out_name, &out_mime, data, export_dir).await?;
             manifest
                 .add_output(&out_name, &out_mime, bytes)
                 .duration_seconds = duration;
-            outputs.push(json!({
+            let mut out_obj = json!({
                 "artifact": out_name,
                 "version": version,
                 "mime_type": out_mime,
                 "bytes": bytes,
                 "duration_seconds": duration,
-            }));
+            });
+            if let Some(dir) = export_dir {
+                out_obj["file"] = json!(dir.join(&out_name).display().to_string());
+            }
+            outputs.push(out_obj);
         }
         Ok(outputs)
     }
@@ -595,22 +631,27 @@ pub fn create_music_tool(cfg: MediaConfig) -> Arc<dyn Tool> {
                         let ext = music::extension_for_mime(&track.mime_type);
                         let name = artifact_name(&run_id, "music", 1, ext);
                         let bytes = track.data.len() as u64;
-                        match save_binary(&store, &name, &track.mime_type, track.data.clone()).await
+                        let export_dir = get_export_dir(&cfg);
+                        match save_binary(&store, &name, &track.mime_type, track.data.clone(), export_dir).await
                         {
                             Ok(version) => {
                                 manifest.add_output(&name, &track.mime_type, bytes);
                                 manifest.finish_ok();
                                 save_manifest(&store, &run_id, &manifest).await;
+                                let mut out_obj = json!({
+                                    "artifact": name,
+                                    "version": version,
+                                    "mime_type": track.mime_type,
+                                    "bytes": bytes,
+                                });
+                                if let Some(dir) = export_dir {
+                                    out_obj["file"] = json!(dir.join(&name).display().to_string());
+                                }
                                 Ok(json!({
                                     "status": "ok",
                                     "model": cfg.music_model,
                                     "manifest": manifest_name(&run_id),
-                                    "outputs": [json!({
-                                        "artifact": name,
-                                        "version": version,
-                                        "mime_type": track.mime_type,
-                                        "bytes": bytes,
-                                    })],
+                                    "outputs": [out_obj],
                                     "duration_ms": started.elapsed().as_millis() as u64,
                                     "note": "Music is a fixed ~30s clip stored as an artifact — \
                                              reference it by artifact name, never request its \
@@ -870,20 +911,25 @@ pub fn create_video_tool(
                 match outcome {
                     Ok(videos) => {
                         let mut outputs = Vec::new();
+                        let export_dir = get_export_dir(&media_cfg);
                         for (i, clip) in videos.iter().enumerate() {
                             let name = artifact_name(&run_id, "video", i + 1, "mp4");
                             let bytes = clip.data.len() as u64;
-                            match save_binary(&store, &name, &clip.mime_type, clip.data.clone())
+                            match save_binary(&store, &name, &clip.mime_type, clip.data.clone(), export_dir)
                                 .await
                             {
                                 Ok(version) => {
                                     manifest.add_output(&name, &clip.mime_type, bytes);
-                                    outputs.push(json!({
+                                    let mut out_obj = json!({
                                         "artifact": name,
                                         "version": version,
                                         "mime_type": clip.mime_type,
                                         "bytes": bytes,
-                                    }));
+                                    });
+                                    if let Some(dir) = export_dir {
+                                        out_obj["file"] = json!(dir.join(&name).display().to_string());
+                                    }
+                                    outputs.push(out_obj);
                                 }
                                 Err(msg) => {
                                     manifest.finish_err(&msg);
@@ -934,9 +980,9 @@ pub fn create_video_tool(
 /// Parameters for `assemble_audio_video`
 #[derive(JsonSchema, Serialize, Deserialize, Debug)]
 pub struct AssembleAudioVideoParams {
-    /// Source video: artifact name (output of generate_video) or workspace path to any MP4
+    /// Source video: artifact name (output of generate_video), workspace path, or comma-separated list of clips to concatenate in order (e.g. 'clip1.mp4, clip2.mp4')
     pub video: String,
-    /// Narration/voiceover audio to overlay (optional; artifact name or path, output of generate_tts)
+    /// Narration/voiceover audio to overlay (optional; artifact name, workspace path, or comma-separated list of audio clips in order)
     pub audio: Option<String>,
     /// Background music track to mix under the narration (optional; artifact name or path, output of generate_music)
     pub music: Option<String>,
@@ -1079,14 +1125,84 @@ pub fn create_assemble_tool(
                 };
 
                 let outcome: std::result::Result<(String, i64, u64), String> = async {
-                    let video =
-                        materialize_input(&store, &guard, &params.video, &scratch, "video").await?;
+                    // Support single video or comma-separated list of video clips to concatenate
+                    let video_specs: Vec<&str> = params
+                        .video
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .collect();
+
+                    let video = if video_specs.len() <= 1 {
+                        let target = video_specs.first().copied().unwrap_or(&params.video);
+                        materialize_input(&store, &guard, target, &scratch, "video").await?
+                    } else {
+                        let mut paths = Vec::new();
+                        for (i, spec) in video_specs.iter().enumerate() {
+                            let p = materialize_input(
+                                &store,
+                                &guard,
+                                spec,
+                                &scratch,
+                                &format!("video_{i}"),
+                            )
+                            .await?;
+                            paths.push(p);
+                        }
+                        let combined_video = scratch.join("combined_video.mp4");
+                        media::assemble::concat_media_files(
+                            &paths,
+                            &scratch,
+                            &combined_video,
+                            true,
+                            std::time::Duration::from_secs(media_cfg.timeout_secs),
+                            || ctx.is_cancelled(),
+                        )
+                        .await
+                        .map_err(|e| format!("cannot concatenate videos: {e}"))?;
+                        combined_video
+                    };
+
                     let narration = match &params.audio {
-                        Some(value) => {
-                            Some(materialize_input(&store, &guard, value, &scratch, "audio").await?)
+                        Some(val) => {
+                            let audio_specs: Vec<&str> = val
+                                .split(',')
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .collect();
+                            if audio_specs.len() <= 1 {
+                                let target = audio_specs.first().copied().unwrap_or(val.as_str());
+                                Some(materialize_input(&store, &guard, target, &scratch, "audio").await?)
+                            } else {
+                                let mut paths = Vec::new();
+                                for (i, spec) in audio_specs.iter().enumerate() {
+                                    let p = materialize_input(
+                                        &store,
+                                        &guard,
+                                        spec,
+                                        &scratch,
+                                        &format!("audio_{i}"),
+                                    )
+                                    .await?;
+                                    paths.push(p);
+                                }
+                                let combined_audio = scratch.join("combined_audio.wav");
+                                media::assemble::concat_media_files(
+                                    &paths,
+                                    &scratch,
+                                    &combined_audio,
+                                    false,
+                                    std::time::Duration::from_secs(media_cfg.timeout_secs),
+                                    || ctx.is_cancelled(),
+                                )
+                                .await
+                                .map_err(|e| format!("cannot concatenate audios: {e}"))?;
+                                Some(combined_audio)
+                            }
                         }
                         None => None,
                     };
+
                     let music = match &params.music {
                         Some(value) => {
                             Some(materialize_input(&store, &guard, value, &scratch, "music").await?)
@@ -1127,7 +1243,8 @@ pub fn create_assemble_tool(
                         .map_err(|e| format!("cannot read {}: {e}", out_path.display()))?;
                     let bytes = data.len() as u64;
                     let name = artifact_name(&run_id, "assembled", 1, "mp4");
-                    let version = save_binary(&store, &name, "video/mp4", data).await?;
+                    let export_dir = get_export_dir(&media_cfg);
+                    let version = save_binary(&store, &name, "video/mp4", data, export_dir).await?;
                     Ok((name, version, bytes))
                 }
                 .await;
@@ -1151,16 +1268,21 @@ pub fn create_assemble_tool(
                         manifest.add_output(&name, "video/mp4", bytes);
                         manifest.finish_ok();
                         save_manifest(&store, &run_id, &manifest).await;
+                        let export_dir = get_export_dir(&media_cfg);
+                        let mut out_obj = json!({
+                            "artifact": name,
+                            "version": version,
+                            "mime_type": "video/mp4",
+                            "bytes": bytes,
+                        });
+                        if let Some(dir) = export_dir {
+                            out_obj["file"] = json!(dir.join(&name).display().to_string());
+                        }
                         Ok(json!({
                             "status": "ok",
                             "engine": "ffmpeg",
                             "manifest": manifest_name(&run_id),
-                            "outputs": [json!({
-                                "artifact": name,
-                                "version": version,
-                                "mime_type": "video/mp4",
-                                "bytes": bytes,
-                            })],
+                            "outputs": [out_obj],
                             "duration_ms": started.elapsed().as_millis() as u64,
                             "note": "Assembled video is stored as an artifact. Reference it by \
                                      artifact name — never request its bytes back into the \
@@ -1512,9 +1634,15 @@ mod tests {
         ));
 
         let name = "run-abc12345-image-1.png";
-        let version = save_binary(&store, name, "image/png", vec![0x89, 0x50, 0x4E, 0x47])
-            .await
-            .unwrap();
+        let version = save_binary(
+            &store,
+            name,
+            "image/png",
+            vec![0x89, 0x50, 0x4E, 0x47],
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(version, 1);
 
         let loaded = store.load(name).await.unwrap();
@@ -1527,5 +1655,31 @@ mod tests {
             }
             other => panic!("expected inline data, got {other:?}"),
         }
+    }
+
+    /// Auto-export writes a copy of the binary file to export_dir
+    #[tokio::test]
+    async fn test_save_binary_auto_export() {
+        let base = std::env::temp_dir().join(format!("nami_auto_export_{}", uuid::Uuid::new_v4()));
+        let service = Arc::new(InMemoryArtifactService::new());
+        let store: Arc<dyn Artifacts> = Arc::new(ScopedArtifacts::new(
+            service,
+            "nami".to_string(),
+            "user".to_string(),
+            "sess-1".to_string(),
+        ));
+
+        let name = "run-video-1.mp4";
+        let data = vec![0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70];
+        let version = save_binary(&store, name, "video/mp4", data.clone(), Some(&base))
+            .await
+            .unwrap();
+        assert_eq!(version, 1);
+
+        let exported_file = base.join(name);
+        assert!(exported_file.exists());
+        assert_eq!(std::fs::read(&exported_file).unwrap(), data);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

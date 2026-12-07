@@ -25,10 +25,25 @@ use std::sync::Arc;
 pub enum ArtifactCommand {
     Help,
     List,
-    View { name: String, version: Option<i64> },
-    Versions { name: String },
-    Clean { name: String },
-    Promote { src: String, target: PathBuf },
+    View {
+        name: String,
+        version: Option<i64>,
+    },
+    Versions {
+        name: String,
+    },
+    Clean {
+        name: String,
+    },
+    Promote {
+        src: String,
+        target: PathBuf,
+    },
+    Export {
+        src: String,
+        target: Option<PathBuf>,
+        version: Option<i64>,
+    },
 }
 
 /// Tokenizes `/artifact` arguments.
@@ -85,6 +100,35 @@ pub fn tokenize_artifact_args(input: &str) -> anyhow::Result<ArtifactCommand> {
             Ok(ArtifactCommand::Promote {
                 src: parts[1].to_string(),
                 target: PathBuf::from(parts[2].trim_matches('"')),
+            })
+        }
+        "export" | "dump" | "save" => {
+            if parts.len() < 2 || parts.len() > 4 {
+                anyhow::bail!("Usage: /artifact export <name> [target_path] [version]");
+            }
+            let src = parts[1].to_string();
+            let mut target = None;
+            let mut version = None;
+
+            if parts.len() == 3 {
+                if let Ok(v) = parts[2].parse::<i64>() {
+                    version = Some(v);
+                } else {
+                    target = Some(PathBuf::from(parts[2].trim_matches('"')));
+                }
+            } else if parts.len() == 4 {
+                target = Some(PathBuf::from(parts[2].trim_matches('"')));
+                version = Some(
+                    parts[3]
+                        .parse::<i64>()
+                        .map_err(|_| anyhow::anyhow!("version must be an integer, got `{}`", parts[3]))?,
+                );
+            }
+
+            Ok(ArtifactCommand::Export {
+                src,
+                target,
+                version,
             })
         }
         other => anyhow::bail!(
@@ -236,6 +280,60 @@ pub async fn delete_artifact(
     Ok(())
 }
 
+/// Loads an artifact's raw bytes and MIME type by name and optional version (`None` = latest version).
+pub async fn load_bytes(
+    service: &dyn ArtifactService,
+    scope: &ArtifactScope,
+    file_name: &str,
+    version: Option<i64>,
+) -> anyhow::Result<(Vec<u8>, Option<String>)> {
+    let req = LoadRequest {
+        app_name: scope.app_name.clone(),
+        user_id: scope.user_id.clone(),
+        session_id: scope.session_id.clone(),
+        file_name: file_name.to_string(),
+        version,
+    };
+    let resp = service
+        .load(req)
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to load artifact `{file_name}`: {e}"))?;
+    match resp.part {
+        Part::InlineData {
+            data, mime_type, ..
+        } => Ok((data, Some(mime_type))),
+        Part::Text { text } => Ok((text.into_bytes(), Some("text/plain".to_string()))),
+        _ => anyhow::bail!("Artifact `{file_name}` does not contain readable data"),
+    }
+}
+
+/// Exports an artifact (binary or text) to a standalone file on disk.
+///
+/// If `target` is omitted, defaults to `./media/<src>` (stripping any `user:` prefix).
+pub async fn export_artifact(
+    service: &dyn ArtifactService,
+    scope: &ArtifactScope,
+    src: &str,
+    target: Option<&Path>,
+    version: Option<i64>,
+) -> anyhow::Result<(PathBuf, u64)> {
+    let (data, _) = load_bytes(service, scope, src, version).await?;
+    let dest = match target {
+        Some(p) => p.to_path_buf(),
+        None => {
+            let clean_name = src.trim_start_matches("user:");
+            PathBuf::from("media").join(clean_name)
+        }
+    };
+    if let Some(parent) = dest.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&dest, &data)?;
+    Ok((dest, data.len() as u64))
+}
+
 /// Promotes an artifact into the wiki knowledge base by writing its content to the target path.
 ///
 /// The wiki stays on disk: it is the plain-text knowledge base indexed into SQLite on boot.
@@ -245,13 +343,13 @@ pub async fn promote_artifact(
     src: &str,
     target: &Path,
 ) -> anyhow::Result<()> {
-    let content = load_text(service, scope, src, None).await?;
+    let (data, _) = load_bytes(service, scope, src, None).await?;
     if let Some(parent) = target.parent()
         && !parent.as_os_str().is_empty()
     {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(target, content)?;
+    std::fs::write(target, data)?;
     Ok(())
 }
 
@@ -367,6 +465,40 @@ mod tests {
         );
         assert!(tokenize_artifact_args("promote research.md").is_err());
 
+        assert_eq!(
+            tokenize_artifact_args("export run-1.mp4").unwrap(),
+            ArtifactCommand::Export {
+                src: "run-1.mp4".into(),
+                target: None,
+                version: None
+            }
+        );
+        assert_eq!(
+            tokenize_artifact_args("export run-1.mp4 out.mp4").unwrap(),
+            ArtifactCommand::Export {
+                src: "run-1.mp4".into(),
+                target: Some(PathBuf::from("out.mp4")),
+                version: None
+            }
+        );
+        assert_eq!(
+            tokenize_artifact_args("export run-1.mp4 2").unwrap(),
+            ArtifactCommand::Export {
+                src: "run-1.mp4".into(),
+                target: None,
+                version: Some(2)
+            }
+        );
+        assert_eq!(
+            tokenize_artifact_args("dump run-1.mp4 out.mp4 3").unwrap(),
+            ArtifactCommand::Export {
+                src: "run-1.mp4".into(),
+                target: Some(PathBuf::from("out.mp4")),
+                version: Some(3)
+            }
+        );
+        assert!(tokenize_artifact_args("export").is_err());
+
         assert!(tokenize_artifact_args("frobnicate").is_err());
     }
 
@@ -446,6 +578,36 @@ mod tests {
         let target = base.join("wiki/research/demo.md");
         promote_artifact(&service, &scope, "user:grill_demo.md", &target).await?;
         assert_eq!(std::fs::read_to_string(&target)?, "# Decisions\n- Use Axum");
+
+        let _ = std::fs::remove_dir_all(&base);
+        Ok(())
+    }
+
+    /// Export writes artifact bytes directly to a file on disk.
+    #[tokio::test]
+    async fn test_export_artifact() -> anyhow::Result<()> {
+        let base = std::env::temp_dir().join(format!("nami_export_{}", uuid::Uuid::new_v4()));
+        let service = InMemoryArtifactService::new();
+        let scope = scope("sess-1");
+
+        // Save inline binary data
+        service
+            .save(adk_artifact::SaveRequest {
+                app_name: scope.app_name.clone(),
+                user_id: scope.user_id.clone(),
+                session_id: scope.session_id.clone(),
+                file_name: "video.mp4".into(),
+                part: Part::inline_data("video/mp4", vec![0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]),
+                version: None,
+            })
+            .await
+            .unwrap();
+
+        let target = base.join("exported/sample.mp4");
+        let (out_path, bytes) = export_artifact(&service, &scope, "video.mp4", Some(&target), None).await?;
+        assert_eq!(out_path, target);
+        assert_eq!(bytes, 8);
+        assert_eq!(std::fs::read(&target)?, vec![0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
 
         let _ = std::fs::remove_dir_all(&base);
         Ok(())

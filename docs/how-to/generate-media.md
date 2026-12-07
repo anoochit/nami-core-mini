@@ -84,14 +84,13 @@ Renders take minutes. The tool reports progress and honours cancellation; the de
 
 | Parameter | Required | Notes |
 | --------- | -------- | ----- |
-| `video` | yes | Artifact name or workspace path to an MP4. |
-| `audio` | no | Narration (output of `generate_tts`). |
+| `video` | yes | Artifact name, workspace path, or **comma-separated list of video clips to concatenate in sequence** (e.g. `"run-1-video-1.mp4, run-1-video-2.mp4"`). |
+| `audio` | no | Narration (output of `generate_tts`), or **comma-separated list of voiceover clips to concatenate in sequence**. |
 | `music` | no | Background track (output of `generate_music`). |
 | `music_volume` | no | `0.0`–`1.0`; defaults to `0.3` when mixed, `1.0` for music only. |
 | `keep_video_audio` | no | Default `false`; keeps the source video's own audio track. |
 
-At least one of `audio`, `music`, or `keep_video_audio: true` is required. The video's length is
-the master: audio is padded or trimmed to match, and the video stream is copied without re-encoding.
+At least one of `audio`, `music`, or `keep_video_audio: true` is required. When multiple videos are provided, ffmpeg concatenates them in order without re-encoding (`-c copy`). The combined video length is the master: audio is padded or trimmed to match. Outputs are saved as artifacts and automatically exported to `./media/` for instant viewing.
 
 ## Reading the results
 

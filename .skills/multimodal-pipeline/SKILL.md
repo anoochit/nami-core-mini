@@ -44,31 +44,23 @@ video) from a single topic or story using the tools `generate_image`,
 - Each clip takes minutes to render - call several clips in one response so
   they run in parallel (or skip this step when unnecessary)
 
-### 4. Assembly
+### 4. Multi-scene assembly into final video
 
-- Combine the pieces into a finished clip with `assemble_audio_video`:
-  - `video`: the clip to build on (artifact name of a `generate_video` output,
-    or any workspace MP4 path)
-  - `audio`: narration to overlay (artifact name of a `generate_tts` output)
-  - `music`: background music to mix underneath (artifact name of a
-    `generate_music` output)
-  - `music_volume`: 0.0-1.0; keep music quiet (0.2-0.4) when narration is present
-  - `keep_video_audio`: true to retain the clip's own audio in the mix
-- The video's duration is the master: narration/music shorter than the clip is
-  padded with silence, longer is cut at the end of the video
-- Requires ffmpeg installed locally; the assembled MP4 is stored as an artifact
-- For scene-by-scene narration with different voices, call `generate_tts` per
-  scene with a different `voice_id`, then concatenate the clips or assemble
-  scene-by-scene
+- Combine all scenes into the final video using `assemble_audio_video`:
+  - `video`: single clip artifact name, or a **comma-separated list of scene video artifacts in sequence** (e.g. `"run-<id>-video-1.mp4, run-<id>-video-2.mp4, run-<id>-video-3.mp4"`). The tool automatically concatenates the video clips in order via ffmpeg.
+  - `audio`: single narration artifact, or a **comma-separated list of scene voiceover audio artifacts in sequence** (e.g. `"run-<id>-speech-1.wav, run-<id>-speech-2.wav, run-<id>-speech-3.wav"`). The tool automatically concatenates and aligns the voiceovers to match the scenes.
+  - `music`: background music track artifact (from `generate_music`, e.g. `"run-<id>-music-1.mp3"`).
+  - `music_volume`: 0.0-1.0; keep music quiet (0.2-0.4) when narration is present.
+  - `keep_video_audio`: true to retain the clips' original audio in the final mix.
+- The combined video duration is the master clock: background music is ducked under narration and trimmed to match the total duration.
+- Requires ffmpeg installed locally; the final assembled MP4 is saved to the artifact store and automatically exported to `media/` for instant playback.
 
 ### 5. Deliverables
 
-- Report the artifact name of every output + metadata (version, size, duration,
-  etc.) to the caller
-- Every call also stores a `run-<id>-manifest.json` artifact listing its
-  inputs/outputs for traceability
-- To regenerate a single scene: call the tool again for that scene only - no
-  need to rebuild the others
+- Report the artifact name of every output + metadata (version, size, duration, exported file path) to the caller.
+- Every call also stores a `run-<id>-manifest.json` artifact listing its inputs/outputs for traceability.
+- To export any video or asset to a custom path, use `/artifact export <name> [target_path]`.
+- To regenerate a single scene: call the tool again for that scene only - no need to rebuild the others.
 
 ## Constraints
 

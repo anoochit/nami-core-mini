@@ -291,7 +291,8 @@ Every key has a default; the whole block may be omitted.
 | `tts_voice` | `Kore` | Gemini prebuilt voice. |
 | `video_model` | `gemini-omni-1.1-flash` | Video generation; must support the Interactions API. |
 | `music_model` | `lyria-3-clip-preview` | Lyria music (~30 s clip, MPEG inline data). |
-| `output_dir` | `./media` | Base directory for transient ffmpeg scratch dirs (`.scratch/<run_id>`, removed after each run). Generated media itself is stored as artifacts. |
+| `output_dir` | `./media` | Base directory for transient ffmpeg scratch dirs (`.scratch/<run_id>`, removed after each run) and auto-exported media files. |
+| `auto_export` | `true` | When `true`, automatically writes finished media files (`.mp4`, `.png`, `.mp3`, `.wav`) into `output_dir` alongside the artifact record. |
 | `poll_interval_secs` | `5` | Interval between video interaction status checks. |
 | `timeout_secs` | `600` | Maximum execution time per media tool invocation. |
 
