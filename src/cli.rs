@@ -871,8 +871,7 @@ pub async fn run_repl(
             let cmd_name = trimmed.split_whitespace().next().unwrap_or("")[1..].to_string();
             println!(
                 "⚡ Shortcut /{} -> {}\n",
-                cmd_name,
-                truncate_line(&expanded, 80)
+                cmd_name, &expanded
             );
             expanded
         } else if trimmed.starts_with('/') && !is_builtin_command(trimmed) {

@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "search-blog-post": {
+      "commit": "bd05c17f190223ea4d7bad222b7c72215e171a86",
+      "computedHash": "7b3b5467d3cbc080841b0003dae47938c843199a6cd5f0ddc06efc02d845dfb0",
+      "skillPath": "search-blog-post/SKILL.md",
+      "source": "RedLine-Software/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

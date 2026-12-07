@@ -59,7 +59,7 @@
   "compaction": {
     "enabled": true,
     "compaction_interval": 4,
-    "overlap_size": 2,
+    "overlap_size": 0,
     "context_window": 1048576
   },
   "agents": [
