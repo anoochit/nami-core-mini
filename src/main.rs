@@ -11,6 +11,8 @@ mod media;
 mod memory;
 mod plan;
 mod server;
+mod skill_synthesis;
+mod swarm;
 mod tools;
 mod workspace;
 

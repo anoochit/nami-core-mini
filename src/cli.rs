@@ -517,6 +517,7 @@ pub fn is_builtin_command(line: &str) -> bool {
             | "/grill"
             | "/plan"
             | "/goal"
+            | "/swarm"
             | "/artifact"
     )
 }
@@ -534,7 +535,7 @@ pub async fn run_repl(
 
     let mut grill_session = crate::grill::GrillSessionState::default();
     // Session-scoped token usage across chat turns — fed by the main loop's
-    // TurnStats only (grill/plan/goal render their own streams internally),
+    // TurnStats only (grill/plan/goal/swarm render their own streams internally),
     // and reset by `/new` so the counter follows the current session.
     let mut session_tokens = TokenTotals::default();
     let mut session_turns: u32 = 0;
@@ -610,6 +611,7 @@ pub async fn run_repl(
                 "  /plan     - Generate structured implementation plan in a user:plan_<topic>.md artifact"
             );
             println!("  /goal     - Run autonomous Ralph Wiggum development loop");
+            println!("  /swarm    - Run autonomous peer-to-peer multi-agent swarm pipeline");
             println!("  /artifact - List, view, promote, or clean generated artifacts");
             println!("  /help     - Show this help message");
             println!("  exit      - Exit Nami");
@@ -719,6 +721,9 @@ pub async fn run_repl(
                     println!(
                         "  --promise <TAG>              - Completion tag (default DONE -> <promise>DONE</promise>)"
                     );
+                    println!(
+                        "  --skill <name>               - Synthesize learned skill to .skills/<name>/SKILL.md upon success"
+                    );
                     println!("  /goal --help                 - Show this help message\n");
                     continue;
                 }
@@ -729,6 +734,37 @@ pub async fn run_repl(
             };
 
             crate::goal::run_ralph_loop(client, spec).await?;
+            continue;
+        }
+
+        if trimmed == "/swarm" || trimmed.starts_with("/swarm ") {
+            let rest = trimmed.strip_prefix("/swarm").unwrap().trim();
+            let spec = match crate::swarm::tokenize_swarm_args(rest) {
+                Ok(Some(s)) => s,
+                Ok(None) => {
+                    println!("Swarm Pipeline Commands:");
+                    println!(
+                        "  /swarm \"<task>\" [--pipeline a,b,c] [--max-rounds N]"
+                    );
+                    println!(
+                        "                               - Start autonomous multi-agent swarm pipeline"
+                    );
+                    println!(
+                        "  --pipeline <a,b,...>         - Specialist sequence (default: coder,reviewer,tester)"
+                    );
+                    println!(
+                        "  --max-rounds <N>             - Max review feedback rounds (default: 3)"
+                    );
+                    println!("  /swarm --help                - Show this help message\n");
+                    continue;
+                }
+                Err(e) => {
+                    eprintln!("Error: {}\n", e);
+                    continue;
+                }
+            };
+
+            crate::swarm::run_swarm_pipeline(client, spec).await?;
             continue;
         }
 
@@ -1209,6 +1245,7 @@ mod tests {
         assert!(is_builtin_command("/grill"));
         assert!(is_builtin_command("/plan"));
         assert!(is_builtin_command("/goal"));
+        assert!(is_builtin_command("/swarm"));
         assert!(is_builtin_command("exit"));
         assert!(!is_builtin_command("/review"));
     }

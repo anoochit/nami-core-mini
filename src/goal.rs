@@ -27,6 +27,7 @@ pub struct GoalSpec {
     pub until: UntilMode,
     pub max_iterations: u32,
     pub promise_tag: String,
+    pub synthesize_skill: Option<String>,
 }
 
 impl Default for GoalSpec {
@@ -36,6 +37,7 @@ impl Default for GoalSpec {
             until: UntilMode::None,
             max_iterations: 10,
             promise_tag: "DONE".to_string(),
+            synthesize_skill: None,
         }
     }
 }
@@ -210,6 +212,7 @@ pub fn tokenize_goal_args(input: &str) -> anyhow::Result<Option<GoalSpec>> {
     let mut until_text: Option<String> = None;
     let mut max_iters: u32 = 10;
     let mut promise_tag: String = "DONE".to_string();
+    let mut synthesize_skill: Option<String> = None;
 
     let mut idx = 0;
     while idx < tokens.len() {
@@ -242,6 +245,16 @@ pub fn tokenize_goal_args(input: &str) -> anyhow::Result<Option<GoalSpec>> {
             promise_tag = tokens[idx].clone();
         } else if let Some(val) = tok.strip_prefix("--promise=") {
             promise_tag = val.to_string();
+        } else if tok == "--skill" || tok == "--synthesize-skill" {
+            idx += 1;
+            if idx >= tokens.len() {
+                anyhow::bail!("Missing value for --skill / --synthesize-skill");
+            }
+            synthesize_skill = Some(tokens[idx].clone());
+        } else if let Some(val) = tok.strip_prefix("--skill=") {
+            synthesize_skill = Some(val.to_string());
+        } else if let Some(val) = tok.strip_prefix("--synthesize-skill=") {
+            synthesize_skill = Some(val.to_string());
         } else if tok.starts_with('-') {
             anyhow::bail!("Unknown option: {}", tok);
         } else if goal_text.is_empty() {
@@ -269,6 +282,7 @@ pub fn tokenize_goal_args(input: &str) -> anyhow::Result<Option<GoalSpec>> {
         until,
         max_iterations: max_iters,
         promise_tag,
+        synthesize_skill,
     }))
 }
 
@@ -494,6 +508,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
 
     let mut previous_feedback: Option<String> = None;
     let mut completed = false;
+    let mut final_answer = String::new();
 
     for iteration in 1..=spec.max_iterations {
         println!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
@@ -543,6 +558,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
                         iteration
                     );
                     completed = true;
+                    final_answer = answer;
                     break;
                 } else {
                     let code_str = outcome
@@ -581,6 +597,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
                         iteration
                     );
                     completed = true;
+                    final_answer = answer;
                     break;
                 } else {
                     println!("  [evaluator] Criteria not satisfied:\n{}", explanation);
@@ -597,6 +614,7 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
                         iteration
                     );
                     completed = true;
+                    final_answer = answer;
                     break;
                 } else {
                     println!(
@@ -619,6 +637,55 @@ async fn run_ralph_loop_inner(client: &mut NamiApiClient, spec: GoalSpec) -> any
         println!(
             "    Your progress is preserved in the workspace files. You can run /goal again to continue.\n"
         );
+    } else if let Some(ref skill_name) = spec.synthesize_skill {
+        println!("✨ Synthesizing learned skill into .skills/{}...", skill_name);
+        let verification_desc = match &spec.until {
+            UntilMode::Command(cmd) => format!("Shell command: `{}` exit 0", cmd),
+            UntilMode::NaturalLanguage(crit) => format!("Criteria: {}", crit),
+            UntilMode::None => format!("Promise tag: <promise>{}</promise>", spec.promise_tag),
+        };
+        let prompt = crate::skill_synthesis::build_skill_synthesis_prompt(
+            &spec.goal,
+            &verification_desc,
+            &final_answer,
+            Some(skill_name),
+        );
+        client.new_session().await?;
+        let response = client.run_stream(&prompt).await?;
+        let (_stats, synthesized_text) = crate::cli::render_stream_response(
+            response,
+            crate::config::DisplayOptions::all_enabled(),
+        )
+        .await;
+
+        let draft = match crate::skill_synthesis::parse_skill_synthesis_response(
+            &synthesized_text,
+            Some(skill_name),
+        ) {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!("Warning: could not parse skill frontmatter: {e}");
+                crate::skill_synthesis::SkillDraft {
+                    name: crate::skill_synthesis::slugify_skill_name(skill_name),
+                    description: format!("Learned skill for {}", spec.goal),
+                    tags: vec!["autonomous".to_string()],
+                    instructions: synthesized_text,
+                }
+            }
+        };
+
+        let skills_dir = std::path::Path::new(".skills");
+        match crate::skill_synthesis::save_skill_to_dir(skills_dir, &draft) {
+            Ok(path) => {
+                println!(
+                    "\n🎉 Successfully synthesized skill: {}\n📚 adk-skill will auto-load this skill on future matching queries.\n",
+                    path.display()
+                );
+            }
+            Err(err) => {
+                eprintln!("\n⚠️ Failed to save synthesized skill: {}\n", err);
+            }
+        }
     }
 
     // Reset client to a fresh session for returning to chat REPL
@@ -704,6 +771,16 @@ mod tests {
         assert_eq!(spec.until, UntilMode::Command("cargo test".into()));
         assert_eq!(spec.max_iterations, 10);
         assert_eq!(spec.promise_tag, "COMPLETED");
+        assert_eq!(spec.synthesize_skill, None);
+    }
+
+    #[test]
+    fn test_tokenize_goal_args_with_skill() {
+        let spec = tokenize_goal_args(r#"refactor sql --until "cargo test" --skill "sql-optimizer""#)
+            .unwrap()
+            .unwrap();
+        assert_eq!(spec.goal, "refactor sql");
+        assert_eq!(spec.synthesize_skill, Some("sql-optimizer".to_string()));
     }
 
     #[test]
