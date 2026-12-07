@@ -18,7 +18,7 @@ This document serves as the authoritative operational guide for AI agents (and h
 
 ## 2. Repository Structure & Module Map
 
-The core implementation consists of **17 modules across 31 `.rs` files** under `src/`:
+The core implementation consists of **17 modules across 32 `.rs` files** under `src/`:
 
 ```text
 nami-core-mini/
@@ -47,7 +47,7 @@ nami-core-mini/
     ├── skill_synthesis.rs    # Automated skill synthesis into .skills/<name>/SKILL.md
     ├── swarm.rs              # Multi-agent peer-to-peer swarm pipeline orchestrator (/swarm)
     ├── media/                # Multimodal generation tools (image, TTS, music, video, FFmpeg)
-    └── tools/                # Built-in toolsets (filesystem, google_search, web_fetch, weather, datetime, wiki, media)
+    └── tools/                # Built-in toolsets (filesystem, google_search, web_fetch, weather, datetime, wiki, media, artifact)
 ```
 
 ---
@@ -63,7 +63,7 @@ cargo check
 # 2. Lint check (must pass with 0 warnings)
 cargo clippy
 
-# 3. Test suite execution (164 tests: 159 passed, 5 ignored)
+# 3. Test suite execution (165 tests: 160 passed, 5 ignored)
 cargo test
 
 # 4. Running Nami locally

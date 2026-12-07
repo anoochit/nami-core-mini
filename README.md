@@ -20,6 +20,7 @@ Documentation is organised with the [Diátaxis framework](https://diataxis.fr/) 
 | ------- | ---------- |
 | **Tutorial** | [Getting started](docs/tutorials/getting-started.md) |
 | **How-to** | [Add a sub-agent](docs/how-to/add-sub-agents.md) · [Connect MCP](docs/how-to/connect-mcp-servers.md) · [Generate media](docs/how-to/generate-media.md) · [all guides](docs/README.md#how-to-guides) |
+| **Use cases** | [Real-world workflows](docs/use-cases/README.md) · [Autonomous engineering](docs/use-cases/autonomous-software-engineering.md) · [Media](docs/use-cases/multimodal-content-production.md) |
 | **Reference** | [CLI](docs/reference/cli.md) · [Configuration](docs/reference/configuration.md) · [HTTP API](docs/reference/http-api.md) · [Tools](docs/reference/tools.md) |
 | **Explanation** | [Architecture](docs/explanation/architecture.md) · [Agents & delegation](docs/explanation/agents-and-delegation.md) · [Security model](docs/explanation/security-model.md) |
 
@@ -108,7 +109,7 @@ the model through `search_wiki`.
 ├── artifacts/                # Transient deliverables (git-ignored)
 ├── media/                    # Generated binary assets (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored path dependencies)
-└── src/                      # 17 modules across 31 .rs files
+└── src/                      # 17 modules across 32 .rs files
     ├── main.rs               # Entrypoint and CLI subcommand dispatcher
     ├── agent.rs              # Root + sub-agent construction, plugins, MCP wiring
     ├── config.rs             # nami.json schema, defaults, aliases, validation
@@ -123,7 +124,7 @@ the model through `search_wiki`.
     ├── grill.rs / plan.rs / goal.rs   # /grill, /plan, /goal workflows
     ├── skill_synthesis.rs    # Automated skill synthesis into .skills/<name>/SKILL.md
     ├── swarm.rs              # Multi-agent peer-to-peer swarm pipeline orchestrator
-    ├── tools/                # filesystem, search, fetch, wiki, weather, datetime, media
+    ├── tools/                # filesystem, search, fetch, wiki, weather, datetime, media, artifact
     └── media/                # image, tts, music, video, assemble, manifest
 ```
 
@@ -218,7 +219,7 @@ See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 ```bash
 cargo check      # fast compile check
 cargo clippy     # must pass with zero warnings
-cargo test       # 153 colocated tests across the crate
+cargo test       # 165 colocated tests (160 passed, 5 ignored) across the crate
 ```
 
 Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,
