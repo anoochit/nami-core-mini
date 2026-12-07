@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 /// Identity used by `NamiMemory::init` to index `wiki/*.md` — tool must query the same identity
 /// so search is not empty (memory store isolates entries by app_name and user_id).
-const WIKI_APP_NAME: &str = "nami_app";
-const WIKI_USER_ID: &str = "global_wiki";
+const WIKI_APP_NAME: &str = "nami";
+const WIKI_USER_ID: &str = "user";
 
 #[derive(JsonSchema, Serialize, Deserialize)]
 pub struct WikiSearchParams {
