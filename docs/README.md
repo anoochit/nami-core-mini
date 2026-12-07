@@ -40,8 +40,7 @@ Lesson-oriented, start to finish, with no assumed knowledge.
 Task-oriented recipes. Each one solves a single problem.
 
 - [Add a custom command](how-to/add-custom-commands.md) — declare `/your-command` in `nami.json`.
-- [Add a specialist sub-agent](how-to/add-sub-agents.md) — extend the agent roster with a new
-  delegate.
+- [Add a specialist sub-agent](how-to/add-sub-agents.md) — extend the agent roster statically in `nami.json` or dynamically via `/agent add`.
 - [Connect an MCP server](how-to/connect-mcp-servers.md) — stdio subprocess or remote streamable
   HTTP.
 - [Generate media](how-to/generate-media.md) — images, narration, music, video, and assembly.

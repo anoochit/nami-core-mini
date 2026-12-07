@@ -40,7 +40,8 @@ the model through `search_wiki`.
    - **Heterogeneous provider routing:** per-sub-agent `provider` and `model` overrides (e.g. running
      local fast models via `ollama` alongside Gemini cloud reasoning), tool allowlists, and a `disabled` switch.
    - **Autonomous peer-to-peer swarms (`/swarm`):** pipeline orchestration (e.g. `coder` ➔ `reviewer` ➔ `tester`)
-     with review iteration gates (`<revision>` / `<reject>` handling up to `--max-rounds`).
+     with review iteration gates (`<revision>` / `<reject>` handling up to `--max-rounds`), strict pipeline validation, and specialist system instruction injection.
+   - **Dynamic specialist agents (`/agent`):** create and register specialist agents on the fly in the REPL (`/agent add`), saved to `.agents/<name>.json`, hot-reloaded (`/agent reload`), and immediately available in `/swarm` pipelines.
    - **Retry & reflection plugin** (`adk-retry-reflect`): 3 retries per invocation with exponential
      backoff (100 ms → 10 s), shared across delegation boundaries.
    - **Artifact-first deliverables:** heavy specialists write structured Markdown reports into the
@@ -104,6 +105,7 @@ the model through `search_wiki`.
 ├── AGENTS.md                 # Contributor workflow, quality gates, coding conventions
 ├── .github/workflows/        # Multi-arch release builds (Linux, macOS, Windows) on v* tags
 ├── .skills/                  # Auto-injected skills (code-reviewer, multimodal-pipeline, ...)
+├── .agents/                  # Dynamic specialist agents saved via /agent add (<name>.json)
 ├── wiki/                     # Durable Markdown knowledge base indexed into SQLite on boot
 ├── book/                     # 20-chapter conceptual guide and architecture documentation
 ├── artifacts/                # Transient deliverables (git-ignored)
@@ -181,6 +183,7 @@ cargo run -- chat --url http://127.0.0.1:8080
 | `/plan` | Structured implementation plan → artifact `user:plan_<topic>.md` |
 | `/goal` | Autonomous loop verified by shell command/evaluator (`--skill` auto-synthesizes skills) |
 | `/swarm` | Autonomous multi-agent pipeline (`--pipeline a,b,c`) with peer review iteration gates |
+| `/agent` | Dynamic specialist management: `list` (`ls`) · `add <name> "<instruction>"` · `reload` |
 | `/artifact` | `list` (`ls`) · `view <name> [version]` (`cat`, `show`, `read`) · `versions <name>` · `export <name> [dst] [v]` (`dump`, `save`) · `promote <src> <wiki_dst>` · `clean <name>` (`clear`) |
 | `/help` | All commands, including custom shortcuts |
 | `exit` / `quit` | Leave the REPL (shuts the background server down) |
@@ -219,7 +222,7 @@ See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 ```bash
 cargo check      # fast compile check
 cargo clippy     # must pass with zero warnings
-cargo test       # 168 colocated tests (163 passed, 5 ignored) across the crate
+cargo test       # 174 colocated tests (169 passed, 5 ignored) across the crate
 ```
 
 Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,

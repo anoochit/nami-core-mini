@@ -1,14 +1,20 @@
 # How-to: Add a Specialist Sub-Agent
 
-Sub-agents are entries in the `agents` array of `nami.json`. Adding one requires no code changes.
+Sub-agents can be added in two ways:
+1. **Statically in `nami.json`** — permanent team roster declared in configuration.
+2. **Dynamically via `/agent add`** — created on the fly in the interactive REPL, persisted to `.agents/<name>.json`, and available immediately without restarting.
 
-## 1. Choose a name and description
+---
+
+## Method 1: Declare in `nami.json`
+
+### 1. Choose a name and description
 
 The `name` is the delegation target the model passes to `transfer_to_agent`, and it must be unique.
 The `description` is what the root agent sees when deciding whether to delegate — make it a precise
 capability statement, because that text is the routing signal.
 
-## 2. Add the entry
+### 2. Add the entry
 
 ```json
 {
@@ -32,7 +38,7 @@ capability statement, because that text is the routing signal.
 | `model` | no | Inherits the root model when omitted. |
 | `disabled` | no | Set `true` to park an agent without deleting it. |
 
-## 3. Pick the toolsets
+### 3. Pick the toolsets
 
 Available values (lowercase): `search`, `web_fetch`, `devtools`, `filesystem`, `datetime`, `weather`,
 `wiki`, `artifacts`, `media`. Full mapping in
@@ -48,7 +54,7 @@ Guidance:
 - `"artifacts"` adds `load_artifacts`, which a reviewer or tester usually needs to read what a
   previous specialist wrote.
 
-## 4. Design the instruction
+### 4. Design the instruction
 
 Three habits make sub-agents reliable:
 
@@ -60,7 +66,7 @@ Three habits make sub-agents reliable:
 3. **Restate the output policy.** The stock instructions all end with
    `Respond strictly in plain text without any markdown text formatting in your replies.`
 
-## 5. Restart and verify
+### 5. Restart and verify
 
 ```bash
 cargo run -- chat
@@ -73,6 +79,57 @@ cargo run -- chat
 The root's delegation guidance is regenerated at boot, so `/session` plus a direct
 `transfer to sql_expert` prompt is enough to confirm registration. To park the agent again, set
 `"disabled": true` and restart.
+
+---
+
+## Method 2: Create Dynamically via `/agent add` (No Restart)
+
+During interactive development in `nami chat`, you can register new specialist agents instantly without editing files or restarting:
+
+```text
+> /agent add security_auditor "Audit codebase for OWASP Top 10 vulnerabilities and leaked secrets" --description "Security and vulnerability auditor" --tools devtools,wiki
+```
+
+Response:
+```text
+✅ Dynamic specialist agent 'security_auditor' created and registered!
+   File:        .agents/security_auditor.json
+   Description: Security and vulnerability auditor
+   Tools:       devtools, wiki
+   Available immediately in /swarm --pipeline security_auditor,...
+```
+
+### Inspecting registered agents
+
+Run `/agent list` (or `/agent ls`):
+
+```text
+> /agent list
+Registered Specialist Agents (14 total):
+  • researcher       - Deep web research and filesystem specialist [tools: search, web_fetch, devtools, wiki, artifacts] (nami.json)
+  • coder            - Coding and workspace specialist [tools: devtools] (nami.json)
+  • reviewer         - Code review and security auditing specialist [tools: devtools, artifacts] (nami.json)
+  • tester           - Testing and quality assurance specialist [tools: devtools, artifacts] (nami.json)
+  • security_auditor - Security and vulnerability auditor [tools: devtools, wiki] (.agents/security_auditor.json)
+  ...
+```
+
+### Hot-reloading dynamic agents
+
+If you edit `.agents/*.json` manually in another terminal or text editor, reload them live in chat:
+
+```text
+> /agent reload
+🔄 Reloaded 1 dynamic agent(s) from .agents/ (14 enabled total).
+```
+
+### Chaining dynamic agents into swarms
+
+Dynamically registered agents can immediately be placed into swarm pipelines:
+
+```text
+/swarm "audit authentication handlers in src/server.rs" --pipeline coder,security_auditor,tester
+```
 
 ## Example: a domain roster
 

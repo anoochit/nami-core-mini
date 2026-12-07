@@ -133,15 +133,17 @@ However, when you need collaborative peer review for complex software engineerin
 ```
 
 In a `/swarm` pipeline:
-1. **Sequential Stages:** Specialists run in an ordered pipeline (e.g. `coder` ➔ `reviewer` ➔ `tester`).
-2. **Fresh Context per Stage:** Each agent executes in an isolated session, receiving the previous agent's deliverable without inheriting stale context.
-3. **Iterative Review Gates:** If `reviewer` spots bugs or missing tests, it emits `<revision>critique</revision>`. The swarm routes the critique back to `coder`, iterating up to `--max-rounds` times before advancing to `tester`.
+1. **Pipeline Validation:** The swarm engine verifies that every specialist in `--pipeline` is an enabled agent in `nami.json` or `.agents/`, rejecting typos before any tokens are spent.
+2. **Sequential Stages & Role Injection:** Specialists run in an ordered pipeline (e.g. `coder` ➔ `reviewer` ➔ `tester`). The stage prompt injects each specialist's configured instruction, description, and review protocols.
+3. **Fresh Context per Stage:** Each agent executes in an isolated session, receiving the previous agent's deliverable without inheriting stale context.
+4. **Iterative Review Gates:** If `reviewer` spots bugs or missing tests, it emits `<revision>critique</revision>` or `<reject>critique</reject>`. The swarm routes the critique back to `coder`, iterating up to `--max-rounds` times before advancing to `tester`.
 
 Chapter 17 explores `/swarm` and autonomous loops in depth.
 
 ## 7. Boundaries & Invariants
 
-- **No dynamic creation:** I cannot spawn a specialist that is not declared in `nami.json`.
+- **Configured Specialist Roster:** Specialists must be declared in `nami.json` or registered via the dynamic `/agent add` command (stored as `.agents/<name>.json`). The model cannot hallucinate arbitrary delegation targets.
+- **Dynamic Extensibility:** Operators can register new specialists on the fly in the REPL via `/agent add` without restarting, which are immediately usable in `/swarm` pipelines.
 - **No parallel fan-out inside chat:** In standard conversation turns, one transfer executes at a time. (Media sub-agents, however, batch generation tool calls internally).
 - **No shared mutable state:** Each agent sees its own isolated history. Deliverables pass through artifacts and disk files.
 

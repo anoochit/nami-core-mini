@@ -27,7 +27,7 @@ discover it in production.
   `transfer_to_agent`, each with its own instruction, its own tool allowlist, and its own
   model when the config says so. The shipped `nami.json` declares thirteen of them — a core
   five (`researcher`, `coder`, `reviewer`, `tester`, `media`) plus a book-production team —
-  and you can add, disable, or remove any of them without touching Rust (Chapters 15 and 16).
+  and you can add, disable, or remove any of them statically in `nami.json` or dynamically in the REPL via `/agent add` stored in `.agents/` without touching Rust (Chapters 15 and 16).
 - **Tools, tiered.** Guarded file read/write/list inside `workspace.allowed_paths`, shell
   execution (`execute_command`), date/time, weather, Google search, web fetch, wiki search,
   and any MCP server you declare in `nami.json` — stdio or remote. Plus the media set —
@@ -42,7 +42,7 @@ discover it in production.
 - **Self-correction and compaction.** A failed tool call earns a reflection prompt and up to
   three retries; a long conversation gets summarised on a turn count so the beginning
   survives the end.
-- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact, `/plan` to decompose tasks into a `user:plan_<topic>.md` artifact, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification and automated skill synthesis (`--skill`), `/swarm` to run peer-to-peer multi-agent pipelines with iterative review gates, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
+- **Automation loops & Custom Shortcuts.** Interactive REPL workflows in `nami chat`: `/grill` to interrogate fuzzy ideas into a `user:grill_<topic>.md` artifact, `/plan` to decompose tasks into a `user:plan_<topic>.md` artifact, `/goal` to run Ralph Wiggum autonomous execution loops with dual verification and automated skill synthesis (`--skill`), `/swarm` to run peer-to-peer multi-agent pipelines with iterative review gates, `/agent` to create and reload dynamic specialists, and custom slash command prompt shortcuts configured in `nami.json` (`commands`).
 
 ### Try It Yourself
 

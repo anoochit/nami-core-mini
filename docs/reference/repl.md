@@ -16,7 +16,7 @@ escape — the trimmed line is sent verbatim unless it matches a command.
 ## Built-in commands
 
 Dispatch order is fixed: empty line → exit → `/new` → `/session` → `/stats` → `/help` → `/grill` →
-`/plan` → `/goal` → `/artifact` → `/skills` → custom shortcuts → unknown-command check → prompt.
+`/plan` → `/goal` → `/swarm` → `/artifact` → `/agent` → `/skills` → custom shortcuts → unknown-command check → prompt.
 
 | Command | Arguments | Effect |
 | ------- | --------- | ------ |
@@ -30,6 +30,7 @@ Dispatch order is fixed: empty line → exit → `/new` → `/session` → `/sta
 | `/plan` | see below | Implementation plan generator. |
 | `/goal` | see below | Autonomous Ralph Wiggum loop (with optional `--skill` automated synthesis). |
 | `/swarm` | see below | Autonomous peer-to-peer multi-agent pipeline with review feedback loops. |
+| `/agent` | see below | Dynamic specialist agent management (list, add, reload). |
 | `/artifact` | see below | Artifact list/view/versions/promote/clean. |
 
 Any other input starting with `/` is rejected with
@@ -95,6 +96,32 @@ The `--until` target mode is automatically detected:
 | `--max-rounds <N>` | `3` | Maximum review and revision feedback loops between reviewer and producer before completion. |
 
 When a reviewer specialist identifies issues, it emits `<revision>feedback</revision>` or `<reject>feedback</reject>`. The swarm automatically cycles back to the start of the pipeline with the peer review feedback injected into the prompt. Once approved (`<approved>`), the pipeline proceeds to subsequent stages (such as `tester`).
+
+Swarm execution validates that all pipeline specialist agents exist and are enabled in `nami.json` or `.agents/`. Furthermore, each stage agent's system instruction, description, and review protocols are dynamically injected into its swarm stage prompt.
+
+## `/agent` — dynamic specialist agent management
+
+```text
+/agent list
+/agent add <name> "<instruction>" [--description "<desc>"] [--tools a,b,...] [--provider <p>] [--model <m>]
+/agent reload
+/agent --help
+```
+
+| Subcommand | Alias | Meaning |
+| ---------- | ----- | ------- |
+| `list` | `ls` | Lists all registered specialist sub-agents, their active tools, source definition file (`nami.json` or `.agents/<name>.json`), and enabled/disabled status. |
+| `add` | `new`, `create` | Creates a new dynamic specialist agent, registers it in runtime config, and persists it to `.agents/<name>.json`. |
+| `reload` | — | Scans `.agents/` and hot-reloads all dynamic specialist JSON files into the active runtime config. |
+| `help` | `--help`, `-h` | Prints usage reference for `/agent`. |
+
+### Options for `/agent add`:
+- `--description "<desc>"` / `--desc "<desc>"`: Capability statement and human-readable role description. Defaults to `name` if omitted.
+- `--tools a,b,c`: Comma-separated list of toolsets to grant (`search`, `web_fetch`, `devtools`, `filesystem`, `datetime`, `weather`, `wiki`, `artifacts`, `media`).
+- `--provider <provider>`: Optional provider override (`google`, `openai`, `anthropic`, `ollama`, `openrouter`).
+- `--model <model>`: Optional model override ID (e.g. `gemini-3.5-flash`, `qwen2.5:7b`).
+
+Dynamic agents created via `/agent add` are immediately available for use in swarm pipelines (`/swarm --pipeline <name>,...`).
 
 ## `/artifact` — deliverable management
 

@@ -265,15 +265,18 @@ The `/swarm` engine (`src/swarm.rs`) implements sequential multi-agent pipelines
 ```
 
 ### Key Architectural Invariants of `/swarm`:
-1. **Roster Flexibility:** The pipeline can specify any sub-agents configured in `nami.json`:
+1. **Roster Flexibility & Validation:** The pipeline can specify any enabled sub-agent configured in `nami.json` or created dynamically via `/agent add`:
    - Code engineering: `--pipeline coder,reviewer,tester`
+   - Security auditing: `--pipeline coder,security_auditor,tester`
    - Research synthesis: `--pipeline researcher,reviewer`
    - Multimodal creation: `--pipeline researcher,media`
-2. **Review Feedback Gates:**
+   Before any prompt is sent, `validate_swarm_spec()` verifies that every specialist in the pipeline is registered and enabled, preventing runtime failures mid-pipeline.
+2. **Specialist Instruction Injection:** `build_swarm_stage_prompt()` looks up each agent in config and injects its precise system instruction and capability description into the turn context, alongside reviewer protocols (`<revision>` / `<reject>` / `<approved>`).
+3. **Review Feedback Gates:**
    - If the reviewer finds flaws, it emits `<revision>specific issues</revision>` or `<reject>critical defects</reject>`.
    - The engine automatically routes the critique back to the starting producer (e.g. `coder`) in a clean turn.
    - The cycle continues until the reviewer emits `<approved>` or `--max-rounds` is reached.
-3. **Context Isolation:** Each stage runs in an isolated session, receiving only the upstream deliverable and critique. This preserves 100% of the attention window for the active role.
+4. **Context Isolation:** Each stage runs in an isolated session, receiving only the upstream deliverable and critique. This preserves 100% of the attention window for the active role.
 
 ---
 

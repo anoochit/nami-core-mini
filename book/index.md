@@ -54,7 +54,7 @@
 - [Chapter 15a: Artifact Management — Context-Lean Deliverables](15a_artifact_management.md)
   - The three-layer output model, the versioned `FileArtifactService` store under `storage.artifacts_dir`, the `/artifact` REPL command (`list`, `view`, `versions`, `clean`, `promote`), and the promotion pipeline from transient reports into durable `wiki/` knowledge.
 - [Chapter 16: Custom Specialist Configuration](16_custom_specialists.md)
-  - Declaring custom sub-agents in `nami.json` with model overrides, custom instructions, and tool allowlists.
+  - Declaring custom sub-agents in `nami.json` with heterogeneous provider/model routing, custom instructions, tool allowlists, and dynamic specialist management via `/agent` (.agents/).
 - [Chapter 17: Automation Loops — Grill, Plan, Goal](17_automation_loops.md)
   - Autonomous engineering workflows (`/grill`, `/plan`, `/goal` Ralph Wiggum loops, `--skill` procedural synthesis, `/swarm` review pipelines) plus serve mode background runs (`/api/runs`) and cron scheduling (`/api/cron`).
 - [Chapter 18: Security Guardrails](18_security_guardrails.md)

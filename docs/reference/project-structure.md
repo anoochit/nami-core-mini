@@ -19,6 +19,7 @@ nami-core-mini/
 │   ├── book-mockup-generator/
 │   ├── book-promo-image-post/
 │   └── facebook-post-image/
+├── .agents/                  # Dynamic specialist agent configurations (<name>.json)
 ├── wiki/                     # Durable Markdown knowledge base, indexed into SQLite on boot
 │   ├── index.md              # Category registry
 │   ├── hardware/  rust-basics/  stories/  weather/
@@ -63,7 +64,7 @@ nami-core-mini/
 | Output | `println!`/`eprintln!` exist only in `src/cli.rs` and `src/main.rs`; every other module logs through `tracing`. |
 | Errors | `anyhow::Result<T>` with actionable `.context(...)` strings; no crate-local error enums. |
 | Comments | Thai comments record architectural invariants and SDK constraints; English carries logs, user-facing errors, and wire strings. |
-| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 168 test functions (163 passed, 5 ignored) across the crate. |
+| Tests | Colocated `#[cfg(test)]` modules — there is no `tests/` directory. 174 test functions (169 passed, 5 ignored) across the crate. |
 | Safety | Zero `unsafe` blocks; `cargo clippy` must pass with zero warnings. |
 
 ## Related documentation

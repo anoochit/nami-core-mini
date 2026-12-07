@@ -1,0 +1,12 @@
+{
+  "name": "security_auditor",
+  "description": "Security and vulnerability auditor",
+  "instruction": "Audit codebase for OWASP Top 10 vulnerabilities and leaked secrets",
+  "tools": [
+    "devtools",
+    "wiki"
+  ],
+  "provider": null,
+  "model": null,
+  "disabled": false
+}

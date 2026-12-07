@@ -8,7 +8,7 @@ reshape my team without opening a Rust file. Everything here is the `agents` key
 
 ```rust
 // src/config.rs
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubAgentConfig {
     /// Name used to target this agent via `transfer_to_agent`
     pub name: String,
@@ -18,6 +18,8 @@ pub struct SubAgentConfig {
     pub instruction: String,
     #[serde(default)]
     pub tools: Vec<AgentTool>,
+    #[serde(default)]
+    pub provider: Option<String>,
     #[serde(default)]
     pub model: Option<String>,
     #[serde(default)]
@@ -31,7 +33,8 @@ pub struct SubAgentConfig {
 | `description` | No | Shown in the transfer enum and root's guidance; falls back to `name` |
 | `instruction` | Yes | The specialist's system instruction |
 | `tools` | No | Allowlist of built-in tools; empty means **no tools at all** |
-| `model` | No | Model override; inherits root's model when omitted |
+| `provider` | No | Provider override (`google`, `openai`, `anthropic`, `ollama`, `openrouter`); inherits root when omitted |
+| `model` | No | Model ID override; inherits root's model when omitted |
 | `disabled` | No | Skipped entirely at build time |
 
 Omit the whole `agents` key and nothing breaks — root works alone with no transfer tool.
@@ -100,15 +103,28 @@ The override path is real, not aspirational:
 
 ```rust
 // src/agent.rs
-let sub_model = match &spec.model {
-    Some(override_model) => build_model_with(config, Some(override_model))?,
-    None => model.clone(),
+let sub_model = match (&spec.provider, &spec.model) {
+    (None, None) => model.clone(),
+    (provider_override, model_override) => {
+        match build_model_with(
+            config,
+            provider_override.as_deref(),
+            model_override.as_deref(),
+        ) {
+            Ok(m) => m,
+            Err(err) => {
+                tracing::warn!(
+                    "Failed to initialize sub-agent [{}] with provider {:?} and model {:?}: {}. Falling back to root model.",
+                    spec.name, provider_override, model_override, err
+                );
+                model.clone()
+            }
+        }
+    }
 };
 ```
 
-One caveat: `model` is a model *name*, not a provider. The provider stays whatever root
-uses. I cannot route one specialist to Anthropic and another to Gemini — that would need a
-provider field per agent, which does not exist yet.
+Heterogeneous provider routing is fully realized: you can configure an Ollama local model (`provider: "ollama"`, `model: "qwen2.5:7b"`) for fast local summaries alongside Gemini or Claude cloud models for heavy reasoning, each with safe fallback to the root model if an offline local daemon cannot be reached.
 
 ## 4. Turning Specialists Off
 
@@ -147,7 +163,30 @@ of the roster to forget.
 | Pure Q&A agent | Drop the `agents` key entirely |
 | Restrict root too | `workspace.read_only: true` (Chapter 18) |
 
-## 7. Editing Config Safely
+## 7. Dynamic Specialist Agents (`/agent` and `.agents/`)
+
+Static configuration in `nami.json` is durable, but during active development or experimental workflows, restarting the server to add a specialist breaks flow.
+
+Nami provides a runtime command suite for managing dynamic specialist agents without touching `nami.json`:
+
+```text
+/agent add <name> "<instruction>" [--description "<desc>"] [--tools a,b,...] [--provider <p>] [--model <m>]
+/agent list
+/agent reload
+```
+
+### The Persistence Pattern
+
+When you run `/agent add`:
+1. **Slugification:** The name is sanitized using `slugify_agent_name()` to ensure filesystem safety (`security auditor` becomes `security_auditor`).
+2. **Disk Serialization:** A JSON definition formatted as `SubAgentConfig` is written to `.agents/<name>.json`.
+3. **Runtime Registration:** `config.add_or_update_agent()` updates the in-memory agent vector immediately.
+4. **Boot Loading:** On future startups, `NamiConfig::load_from_file()` scans `.agents/` and merges every dynamic agent into `self.agents`.
+5. **Immediate Swarm Integration:** Newly created agents can be chained directly into `/swarm --pipeline security_auditor,reviewer`.
+
+Running `/agent list` displays both statically defined specialists (sourced from `nami.json`) and dynamic specialists (sourced from `.agents/<name>.json`), complete with their toolsets and enabled status.
+
+## 8. Editing Config Safely
 
 There is no `nami validate`. An invalid `agents` array fails when `serde_json` parses
 `nami.json` at startup, before anything is built — which is early and clear, but only when

@@ -26,6 +26,7 @@ nami-core-mini/
 ├── nami.json                 # Primary configuration (system instructions, sub-agents, MCP, shortcuts, CLI toggles)
 ├── .env.example              # Template environment variables (GOOGLE_API_KEY, PORT, RUST_LOG)
 ├── .skills/                  # Auto-injected skills (code-reviewer, multimodal-pipeline, ...)
+├── .agents/                  # Dynamic specialist agents saved via /agent add (<name>.json)
 ├── wiki/                     # Plain-text Markdown knowledge base indexed into SQLite on boot
 ├── book/                     # 20-chapter conceptual guide and architecture documentation
 ├── .github/workflows/        # GitHub Actions (release.yml multi-arch build automation)
@@ -63,7 +64,7 @@ cargo check
 # 2. Lint check (must pass with 0 warnings)
 cargo clippy
 
-# 3. Test suite execution (168 tests: 163 passed, 5 ignored)
+# 3. Test suite execution (174 tests: 169 passed, 5 ignored)
 cargo test
 
 # 4. Running Nami locally
@@ -121,5 +122,6 @@ Interactive REPL commands in `nami chat`:
 - `/plan` — Generate a structured implementation plan in `user:plan_<topic>.md`.
 - `/goal` — Run autonomous goal loop with deterministic shell/evaluator check, with optional `--skill <name>` automated synthesis.
 - `/swarm` — Run autonomous multi-agent pipeline (`--pipeline a,b,c`) with peer review iteration gates.
+- `/agent` — Manage dynamic specialist agents (`list`/`ls`, `add`, `reload`).
 - `/artifact` — Manage versioned deliverables (`list`/`ls`, `view`/`cat`, `versions`, `clean`/`clear`, `promote`).
 - Custom shortcuts defined in `nami.json` under `"commands"` (e.g., `/review`, `/summarize`, `/wiki`, `/check`, etc.).

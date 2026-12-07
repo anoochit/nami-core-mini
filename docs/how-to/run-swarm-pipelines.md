@@ -23,18 +23,25 @@ By default, this runs the `coder` ➔ `reviewer` ➔ `tester` pipeline:
 
 ### Customizing the pipeline
 
-You can specify any sequence of specialist agents configured in `nami.json`:
+You can specify any sequence of specialist agents configured in `nami.json` or created dynamically via `/agent add`:
 
 ```text
 /swarm "research Rust SQLite vector search extensions" --pipeline researcher,reviewer
 /swarm "create marketing launch video and voiceover" --pipeline researcher,media
 /swarm "refactor memory service" --pipeline coder,reviewer,tester --max-rounds 4
+/swarm "audit API endpoints" --pipeline coder,security_auditor,tester
 ```
 
 | Flag | Default | Description |
 | ---- | ------- | ----------- |
 | `--pipeline <a,b,c>` | `coder,reviewer,tester` | Comma-separated list of specialist sub-agents. |
 | `--max-rounds <N>` | `3` | Maximum review and revision cycles between reviewer and producer. |
+
+### Pipeline Validation & Role Prompting
+
+Before execution starts:
+- **Validation:** Nami verifies that every agent name listed in `--pipeline` exists and is enabled in `nami.json` or `.agents/`. If an unknown or disabled specialist is specified, the swarm halts immediately with an actionable error listing available agents.
+- **Instruction Injection:** In each pipeline stage, the agent's exact system instruction, description, and peer review protocols are synthesized into the turn prompt, grounding the specialist in its assigned discipline.
 
 ### How peer review gates work
 

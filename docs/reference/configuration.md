@@ -273,6 +273,14 @@ A `"disabled": true` entry is parsed but never connected. See
 Agents present in `nami.json` but not listed here — the book-production team (`content_writer`,
 `editor_proofreader`, …) — are ordinary entries of the same shape.
 
+### Dynamic Specialist Agents (`.agents/`)
+
+In addition to static definitions in `nami.json`, Nami supports dynamic specialist agents loaded from the `.agents/` directory:
+- At startup, `NamiConfig::load_from_file()` invokes `load_dynamic_agents(".agents")`, reading any valid `<name>.json` file formatted as `SubAgentConfig`.
+- When an operator runs `/agent add <name> "<instruction>" ...` in the REPL, the agent is validated, slugified, saved to `.agents/<name>.json`, and hot-registered in the active `NamiConfig`.
+- If an agent in `.agents/<name>.json` has the same name as one in `nami.json`, the dynamic definition updates the registered specialist.
+- All enabled agents from both sources are available for `/agent list` inspection and `/swarm --pipeline` execution.
+
 ## Media
 
 ```json

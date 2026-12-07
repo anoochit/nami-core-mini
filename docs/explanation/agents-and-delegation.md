@@ -150,15 +150,27 @@ This unlocks heterogeneous architectures:
 - Deep architectural planning, code review, and multimodal asset generation remain routed to high-capability Gemini or Claude models.
 - If a local provider (e.g. Ollama daemon) is offline when Nami starts, Nami logs a warning and gracefully falls back to the root model.
 
+## Dynamic specialist agents (`/agent` and `.agents/`)
+
+While `nami.json` establishes the base roster of specialists, operational needs often require spinning up task-specific agents on the fly without restarting the server or altering source control.
+
+Nami supports dynamic agent creation through the REPL:
+- `/agent add <name> "<instruction>" [--description "<desc>"] [--tools a,b,...] [--provider <p>] [--model <m>]` writes a clean, pretty-printed JSON file to `.agents/<name>.json` and inserts the agent directly into the running `NamiConfig`.
+- When Nami boots, `NamiConfig::load_from_file()` automatically scans `.agents/` and loads all dynamic agents alongside `nami.json`.
+- Dynamic agents can be inspected with `/agent list` and hot-reloaded with `/agent reload`.
+- Dynamic agents participate as full peers in `/swarm` pipelines.
+
 ## Autonomous multi-agent swarms (`/swarm`)
 
 While `transfer_to_agent` handles hierarchical root-to-specialist delegation, complex software engineering tasks benefit from peer-to-peer collaboration where specialists review each other's work before presenting results to the human orchestrator.
 
 The `/swarm` engine (`src/swarm.rs`) orchestrates sequential and iterative specialist pipelines:
-- Pipeline stages: e.g. `coder` ➔ `reviewer` ➔ `tester`
-- Fresh context per stage: each specialist runs in a clean session to prevent context rot.
-- Review iteration gates: when `reviewer` finds defects or risks, it outputs `<revision>comments</revision>`. The swarm routes the critique back to `coder` up to `--max-rounds` times before advancing.
-- Final test verification: once approved with `<approved>`, the deliverable advances to `tester` for test execution.
+- **Pipeline stages:** e.g. `coder` ➔ `reviewer` ➔ `tester` (or any custom sequence of static or dynamic specialists).
+- **Roster validation:** validates that every specialist in the pipeline exists and is enabled in config before execution begins.
+- **Role & discipline injection:** each stage prompt weaves the specialist's assigned system instruction and description from config, ensuring consistent role alignment.
+- **Fresh context per stage:** each specialist runs in a clean session to prevent context rot.
+- **Review iteration gates:** when `reviewer` finds defects or risks, it outputs `<revision>comments</revision>` or `<reject>comments</reject>`. The swarm routes the critique back to `coder` up to `--max-rounds` times before advancing.
+- **Final test verification:** once approved with `<approved>`, the deliverable advances to subsequent stages (such as `tester`) for test execution.
 
 ## Related reading
 

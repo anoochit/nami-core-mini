@@ -92,3 +92,13 @@ graph TD
 ### 5. Multimodal Pipeline (`src/media/`, `src/tools/media.rs`)
 - Support for image generation, TTS, music generation, video rendering, and audio/video assembly.
 - Writes generated output files directly to `artifacts/` or `media/` and records run metadata manifests.
+
+### 6. Automation Loops & Swarm Pipelines (`src/swarm.rs`, `src/goal.rs`, `src/plan.rs`, `src/grill.rs`)
+- `/grill`: Interactive requirements inquisitor compiling architectural specifications into `user:grill_<topic>.md`.
+- `/plan`: Codebase-grounded decomposition into checklist steps saved to `user:plan_<topic>.md`.
+- `/goal`: Autonomous Ralph Wiggum fresh-context loops with deterministic shell or natural-language evaluator checks, featuring automated skill synthesis via `--skill <name>`.
+- `/swarm`: Peer-to-peer multi-agent pipelines (e.g. `coder` ➔ `reviewer` ➔ `tester`) with strict pipeline validation and review feedback iteration gates (`<revision>` / `<reject>` / `<approved>`).
+
+### 7. Dynamic Specialist Agents (`src/cli.rs`, `src/config.rs`)
+- Runtime agent creation in REPL via `/agent add`, hot-reloading from `.agents/` via `/agent reload`, and inspection via `/agent list`.
+- Dynamic agents are stored in `.agents/<name>.json`, auto-loaded on boot, and immediately available for `/swarm` pipelines.
