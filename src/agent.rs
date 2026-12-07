@@ -89,9 +89,27 @@ pub async fn build_nami_agent(
     let mut sub_agents: Vec<Arc<dyn Agent>> = Vec::new();
     for spec in config.enabled_agents() {
         // Sub-agent model: use override if specified, otherwise inherit root model
-        let sub_model = match &spec.model {
-            Some(override_model) => build_model_with(config, Some(override_model))?,
-            None => model.clone(),
+        let sub_model = match (&spec.provider, &spec.model) {
+            (None, None) => model.clone(),
+            (provider_override, model_override) => {
+                match build_model_with(
+                    config,
+                    provider_override.as_deref(),
+                    model_override.as_deref(),
+                ) {
+                    Ok(m) => m,
+                    Err(err) => {
+                        tracing::warn!(
+                            "Failed to initialize sub-agent [{}] with provider {:?} and model {:?}: {}. Falling back to root model.",
+                            spec.name,
+                            provider_override,
+                            model_override,
+                            err
+                        );
+                        model.clone()
+                    }
+                }
+            }
         };
 
         let mut sub_builder = LlmAgentBuilder::new(&spec.name)
@@ -233,18 +251,20 @@ pub async fn build_nami_agent(
 
 /// Build `Llm` based on `config.provider` and `config.model` — shared by main agent and Context Compaction summarizer
 pub fn build_model(config: &NamiConfig) -> anyhow::Result<Arc<dyn Llm>> {
-    build_model_with(config, None)
+    build_model_with(config, None, None)
 }
 
-/// Build `Llm` based on `config.provider` — allows overriding `config.model` with `model_override`
+/// Build `Llm` based on provider and model (allowing overrides for sub-agents)
 ///
-/// Sub-agents that specify `model` in config will be constructed using this function.
+/// Sub-agents that specify `provider` or `model` in config will be constructed using this function.
 pub fn build_model_with(
     config: &NamiConfig,
+    provider_override: Option<&str>,
     model_override: Option<&str>,
 ) -> anyhow::Result<Arc<dyn Llm>> {
+    let provider_name = provider_override.unwrap_or(&config.provider);
     let model_name = model_override.unwrap_or(&config.model);
-    let model: Arc<dyn Llm> = match config.provider.to_lowercase().as_str() {
+    let model: Arc<dyn Llm> = match provider_name.to_lowercase().as_str() {
         "openai" => {
             let api_key =
                 std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| "mock_key".to_string());
@@ -636,5 +656,24 @@ mod tests {
             tool_response_seen,
             "expected a FunctionResponse event for slow_tool"
         );
+    }
+
+    #[test]
+    fn test_build_model_with_provider_and_model_overrides() {
+        let mut config = NamiConfig::load_default().unwrap();
+        config.provider = "google".to_string();
+        config.model = "gemini-3.5-flash".to_string();
+
+        // Default inherit
+        let default_model = build_model(&config);
+        assert!(default_model.is_ok());
+
+        // Ollama override
+        let ollama_model = build_model_with(&config, Some("ollama"), Some("llama3:latest"));
+        assert!(ollama_model.is_ok());
+
+        // Anthropic override with mock key fallback
+        let anthropic_model = build_model_with(&config, Some("anthropic"), Some("claude-3-opus"));
+        assert!(anthropic_model.is_ok());
     }
 }

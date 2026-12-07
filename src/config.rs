@@ -271,6 +271,9 @@ pub struct SubAgentConfig {
     /// Built-in tools enabled for this sub-agent (empty = no tools)
     #[serde(default)]
     pub tools: Vec<AgentTool>,
+    /// Provider override for this sub-agent (inherits root provider if omitted, e.g. "ollama", "openai", "anthropic", "google")
+    #[serde(default)]
+    pub provider: Option<String>,
     /// Model override for this sub-agent (inherits root model if omitted)
     #[serde(default)]
     pub model: Option<String>,
@@ -472,6 +475,21 @@ impl NamiConfig {
                 "temperature {temperature} in nami.json is out of range; use a value from 0.0 to 2.0"
             );
         }
+
+        for agent in &self.agents {
+            if let Some(ref p) = agent.provider {
+                match p.to_lowercase().as_str() {
+                    "google" | "openai" | "anthropic" | "ollama" | "openrouter" => {}
+                    other => {
+                        anyhow::bail!(
+                            "unsupported provider '{other}' for agent '{}'; supported: google, openai, anthropic, ollama, openrouter",
+                            agent.name
+                        );
+                    }
+                }
+            }
+        }
+
         Ok(())
     }
 
@@ -647,7 +665,7 @@ mod tests {
             "workspace": { "allowed_paths": ["./"], "read_only": false },
             "storage": { "db_path": "./n.db", "wiki_dir": "./wiki" },
             "agents": [
-                { "name": "researcher", "instruction": "r", "tools": ["search"] },
+                { "name": "researcher", "instruction": "r", "tools": ["search"], "provider": "ollama" },
                 { "name": "coder", "instruction": "c", "tools": ["devtools"], "model": "x" },
                 { "name": "off", "instruction": "o", "disabled": true }
             ]
@@ -664,8 +682,10 @@ mod tests {
         );
         assert_eq!(enabled[0].name, "researcher");
         assert_eq!(enabled[0].tools, vec![AgentTool::Search]);
+        assert_eq!(enabled[0].provider.as_deref(), Some("ollama"));
         assert_eq!(enabled[1].name, "coder");
         assert_eq!(enabled[1].model.as_deref(), Some("x"));
+        assert_eq!(enabled[1].provider, None);
 
         // Missing description falls back to name
         assert_eq!(enabled[0].effective_description(), "researcher");
@@ -684,6 +704,28 @@ mod tests {
         let config: NamiConfig = serde_json::from_str(json).unwrap();
         assert!(config.agents.is_empty());
         assert_eq!(config.enabled_agents().count(), 0);
+    }
+
+    #[test]
+    fn test_agent_provider_validation() {
+        let make_cfg = |p: &str| format!(r#"{{
+            "name": "n", "version": "1", "provider": "google", "model": "m",
+            "system_instruction": "s",
+            "workspace": {{ "allowed_paths": ["./"], "read_only": false }},
+            "storage": {{ "db_path": "./n.db", "wiki_dir": "./wiki" }},
+            "agents": [
+                {{ "name": "sub", "instruction": "i", "provider": "{p}" }}
+            ]
+        }}"#);
+
+        let valid_json = make_cfg("ollama");
+        let valid_config: NamiConfig = serde_json::from_str(&valid_json).unwrap();
+        assert!(valid_config.validate().is_ok());
+
+        let invalid_json = make_cfg("unsupported_ai");
+        let invalid_config: NamiConfig = serde_json::from_str(&invalid_json).unwrap();
+        let err = invalid_config.validate().unwrap_err();
+        assert!(err.to_string().contains("unsupported provider 'unsupported_ai'"));
     }
 
     /// Missing `media` key must not error — uses defaults
