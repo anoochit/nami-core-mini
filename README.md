@@ -91,7 +91,7 @@ the model through `search_wiki`.
      `assemble_audio_video` — writing outputs straight to the artifact store and returning metadata
      only (never base64), each call annotated with a `run-<id>-manifest.json`.
    - Parallel tool execution for media sub-agents, a raised 660 s tool timeout for video renders,
-     ffmpeg-backed assembly with video-as-master-clock semantics, and opt-in gating via
+     ffmpeg-backed assembly with video-as-master-clock semantics and optional video looping (`loop_video: true`), and opt-in gating via
      `media.enabled`.
 
 ---
@@ -222,7 +222,7 @@ See [how-to: use artifacts](docs/how-to/use-artifacts.md) and
 ```bash
 cargo check      # fast compile check
 cargo clippy     # must pass with zero warnings
-cargo test       # 174 colocated tests (169 passed, 5 ignored) across the crate
+cargo test       # 176 colocated tests (171 passed, 5 ignored) across the crate
 ```
 
 Conventions: zero `unsafe`, `println!` only in `cli.rs`/`main.rs`, `tracing` everywhere else,

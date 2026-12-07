@@ -95,8 +95,11 @@ API parameters: they are appended to the prompt as instructions and recorded in 
 - Multiple narration clips (comma-separated) are concatenated and aligned to the scene timeline.
 - Audio is encoded to AAC; music volume defaults to `0.3` when mixed with narration or video audio,
   `1.0` when music is the only source.
-- The **video is the master clock**: `-shortest` plus `apad` cut longer audio or pad shorter audio
+- The **video is the master clock by default**: `-shortest` plus `apad` cut longer audio or pad shorter audio
   to exactly the video's length.
+- When **`loop_video: true`** (alias `loop: true`) is specified, the video loops indefinitely via
+  `-stream_loop -1` and `apad` is omitted: the **audio becomes the master clock**, ensuring complete voiceover
+  delivery without premature truncation.
 - Each input reference is resolved as a stored artifact first, then as a workspace path under
   `WorkspaceGuard` (read access).
 

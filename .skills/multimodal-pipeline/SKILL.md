@@ -40,7 +40,8 @@ Combine the produced clips and audio into a unified MP4 via `assemble_audio_vide
 - `music`: background music track artifact (e.g. `"run-g-music-1.mp3"`).
 - `music_volume`: set between `0.2` and `0.3` to duck music under narration (`1.0` if music-only).
 - `keep_video_audio`: set `false` unless original video clip audio should remain in the mix.
-*The total video duration acts as the master clock. Narration and ducked music are automatically padded or trimmed to match.*
+- `loop_video`: set `true` if working with a single video clip whose duration is shorter than the narration to prevent audio cutoff.
+*The total video duration acts as the master clock by default. When loop_video is true, video loops indefinitely so the full audio duration is preserved.*
 
 ### Turn 4: Deliverables & Status Report
 Present the deliverables back to the caller:
@@ -53,8 +54,9 @@ Present the deliverables back to the caller:
    - `generate_video` accepts ONLY `"16:9"` or `"9:16"`. Never use `1:1`, `4:3`, or `21:9` for images intended as reference frames for video generation.
 2. **Video Durations:**
    - `duration_seconds` in `generate_video` accepts ONLY `4`, `6`, or `8`. Any other integer causes a validation error.
-3. **Assembly Inputs:**
+3. **Assembly Inputs & Audio Duration:**
    - `assemble_audio_video` requires MP4 video clips. Image artifacts cannot be passed directly to the `video` parameter.
+   - If audio/speech is longer than the single video clip, set `loop_video: true` so the video repeats to match the narration length instead of cutting off early.
 4. **Context Cleanliness:**
    - Tools return artifact names and metadata. Never request, inspect, or paste raw binary bytes or base64 into conversation turns.
 5. **Partial Failure Recovery:**

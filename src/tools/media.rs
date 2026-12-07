@@ -991,6 +991,8 @@ pub struct AssembleAudioVideoParams {
     pub music_volume: Option<f32>,
     /// Keep the video's own audio track in the mix (optional; default false)
     pub keep_video_audio: Option<bool>,
+    /// Loop video until audio ends so the video duration matches narration/music (optional; default false)
+    pub loop_video: Option<bool>,
 }
 
 /// Reads a string arg under `key`, falling back to the pre-artifact `legacy` key.
@@ -1026,12 +1028,18 @@ fn parse_assemble_args(args: &Value) -> std::result::Result<AssembleAudioVideoPa
         None => None,
     };
 
+    let loop_video = args
+        .get("loop_video")
+        .or_else(|| args.get("loop"))
+        .and_then(Value::as_bool);
+
     Ok(AssembleAudioVideoParams {
         video,
         audio,
         music,
         music_volume,
         keep_video_audio: args.get("keep_video_audio").and_then(Value::as_bool),
+        loop_video,
     })
 }
 
@@ -1079,9 +1087,9 @@ async fn materialize_input(
 /// Creates `assemble_audio_video` tool — combines video + narration (+ music)
 /// using local ffmpeg and stores the result as an artifact.
 ///
-/// Video duration is master: audio is padded (`apad`) or trimmed (`-shortest`)
-/// to finish with video. Inputs and the ffmpeg output live only in a transient
-/// scratch directory that is removed when the call returns.
+/// By default, video duration is master (audio is padded or trimmed). When `loop_video`
+/// is true, video loops until the audio ends. Inputs and the ffmpeg output live only
+/// in a transient scratch directory that is removed when the call returns.
 pub fn create_assemble_tool(
     media_cfg: MediaConfig,
     allowed_paths: Vec<std::path::PathBuf>,
@@ -1091,9 +1099,10 @@ pub fn create_assemble_tool(
         "assemble_audio_video",
         "Assemble a final MP4 from generated media using local ffmpeg: overlay a \
          narration audio track and/or mix background music into a video clip. Inputs \
-         are artifact names (or workspace paths); the video's duration is the master \
-         (audio is padded or cut to fit). Requires ffmpeg installed locally. The output \
-         is stored as an artifact and recorded in the run manifest.",
+         are artifact names (or workspace paths); by default video duration is master \
+         (audio cut/padded to fit), or set loop_video=true to loop video until audio ends. \
+         Requires ffmpeg installed locally. The output is stored as an artifact and \
+         recorded in the run manifest.",
         move |ctx, args| {
             let media_cfg = media_cfg.clone();
             let allowed_paths = allowed_paths.clone();
@@ -1213,6 +1222,7 @@ pub fn create_assemble_tool(
 
                     // Music volume: default 0.3 when mixing with other sources, 1.0 when music only
                     let keep_video_audio = params.keep_video_audio.unwrap_or(false);
+                    let loop_video = params.loop_video.unwrap_or(false);
                     let music_volume =
                         params
                             .music_volume
@@ -1230,6 +1240,7 @@ pub fn create_assemble_tool(
                             music: music.as_deref(),
                             music_volume,
                             keep_video_audio,
+                            loop_video,
                             output: &out_path,
                         });
                     media::assemble::run_ffmpeg(
@@ -1455,19 +1466,31 @@ mod tests {
         assert_eq!(p.audio.as_deref(), Some("run-abc12345-speech-1.wav"));
         assert!(p.music.is_none());
         assert!(p.music_volume.is_none());
+        assert!(p.loop_video.is_none());
 
-        // Legacy `*_path` keys resolve to the same fields
+        // Legacy `*_path` keys resolve to the same fields, and loop_video flag is captured
         let p = parse_assemble_args(&json!({
             "video_path": "media/run-1/video-1.mp4",
             "music_path": "m.mp3",
             "music_volume": 0.4,
-            "keep_video_audio": true
+            "keep_video_audio": true,
+            "loop_video": true
         }))
         .unwrap();
         assert_eq!(p.video, "media/run-1/video-1.mp4");
         assert_eq!(p.music.as_deref(), Some("m.mp3"));
         assert_eq!(p.music_volume, Some(0.4));
         assert_eq!(p.keep_video_audio, Some(true));
+        assert_eq!(p.loop_video, Some(true));
+
+        // Short alias "loop" is also accepted
+        let p = parse_assemble_args(&json!({
+            "video": "v.mp4",
+            "audio": "a.wav",
+            "loop": true
+        }))
+        .unwrap();
+        assert_eq!(p.loop_video, Some(true));
 
         // No audio at all = error
         let err = parse_assemble_args(&json!({ "video": "v.mp4" })).unwrap_err();

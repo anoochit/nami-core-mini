@@ -249,13 +249,15 @@ API. It shells out to ffmpeg, executing in a transient scratch directory under
 
 ```rust
 // src/media/assemble.rs
-// - Every case: `-c:v copy` (video is not re-encoded) + `apad` + `-shortest`
+// - When loop_video is false: `-c:v copy` + `apad` + `-shortest`
 //   = video is the master duration (longer audio is cut, shorter is padded)
+// - When loop_video is true: `-stream_loop -1` + `-c:v copy` + `-shortest` (no `apad`)
+//   = audio is the master duration (video loops indefinitely until audio ends)
 ```
 
-**Video duration is master.** Narration shorter than the clip is padded with silence;
-longer is cut at the end. That is the right default for this pipeline, because the clip came
-from a model with a fixed length and the narration came from a sentence you wrote.
+**Video duration is master by default.** Narration shorter than the clip is padded with silence;
+longer is cut at the end. When `loop_video: true` (or `loop: true`) is specified, the video
+loops indefinitely via `-stream_loop -1` until the narration or background audio finishes.
 
 The video stream is never re-encoded (`-c:v copy`), which keeps assembly fast and lossless,
 and `-movflags +faststart` puts the index at the front so the MP4 plays while it downloads.

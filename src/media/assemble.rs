@@ -46,6 +46,8 @@ pub struct AssembleInputs<'a> {
     pub music_volume: f32,
     /// Whether to preserve original video audio (`0:a`) in the mix
     pub keep_video_audio: bool,
+    /// Whether to loop the video stream indefinitely until audio ends
+    pub loop_video: bool,
     /// Output MP4 path
     pub output: &'a Path,
 }
@@ -55,11 +57,17 @@ pub struct AssembleInputs<'a> {
 /// Strategy:
 /// - Single audio source → direct mapping without filter (`-af` applies volume/apad)
 /// - Multiple sources → `filter_complex` + `amix` then map `[a]`
-/// - All cases: `-c:v copy` (no video re-encoding) + `apad` + `-shortest`
+/// - When `loop_video` is false: `-c:v copy` + `apad` + `-shortest`
 ///   = Video is master duration (longer audio is trimmed, shorter is padded)
+/// - When `loop_video` is true: `-stream_loop -1` + `-c:v copy` + `-shortest` (no `apad`)
+///   = Audio is master duration (video loops indefinitely until audio ends)
 /// - `-movflags +faststart` for web playback of MP4 files
 pub fn build_ffmpeg_args(inputs: &AssembleInputs<'_>) -> Vec<String> {
     let mut args: Vec<String> = vec!["-hide_banner".into(), "-y".into()];
+    if inputs.loop_video {
+        args.push("-stream_loop".into());
+        args.push("-1".into());
+    }
     args.push("-i".into());
     args.push(inputs.video.display().to_string());
     if let Some(n) = inputs.narration {
@@ -119,8 +127,9 @@ pub fn build_ffmpeg_args(inputs: &AssembleInputs<'_>) -> Vec<String> {
                     inputs.music_volume
                 ));
             }
+            let pad = if inputs.loop_video { "" } else { ",apad" };
             chain.push_str(&format!(
-                "{}amix=inputs={sources_count}:duration=longest,apad[a]",
+                "{}amix=inputs={sources_count}:duration=longest{pad}[a]",
                 chain_labels.concat()
             ));
             args.push("-filter_complex".into());
@@ -141,16 +150,20 @@ pub fn build_ffmpeg_args(inputs: &AssembleInputs<'_>) -> Vec<String> {
         if inputs.music.is_some() {
             af.push(format!("volume={}", inputs.music_volume));
         }
-        af.push("apad".into());
-        args.push("-af".into());
-        args.push(af.join(","));
+        if !inputs.loop_video {
+            af.push("apad".into());
+        }
+        if !af.is_empty() {
+            args.push("-af".into());
+            args.push(af.join(","));
+        }
     }
 
     args.push("-c:v".into());
     args.push("copy".into());
     args.push("-c:a".into());
     args.push("aac".into());
-    args.push("-shortest".into()); // End when video ends (master)
+    args.push("-shortest".into()); // End when shortest stream ends
     args.push("-movflags".into());
     args.push("+faststart".into());
     args.push(inputs.output.display().to_string());
@@ -357,6 +370,7 @@ mod tests {
             music: None,
             music_volume: 0.3,
             keep_video_audio: false,
+            loop_video: false,
             output: &out,
         });
         let s = args_str(&args);
@@ -389,6 +403,7 @@ mod tests {
             music: Some(&music),
             music_volume: 0.25,
             keep_video_audio: false,
+            loop_video: false,
             output: &out,
         });
         let s = args_str(&args);
@@ -419,6 +434,7 @@ mod tests {
             music: Some(&music),
             music_volume: 0.5,
             keep_video_audio: true,
+            loop_video: false,
             output: &out,
         });
         let fc = args
@@ -445,12 +461,63 @@ mod tests {
             music: Some(&music),
             music_volume: 1.0,
             keep_video_audio: false,
+            loop_video: false,
             output: &out,
         });
         let s = args_str(&args);
         assert!(s.contains("-map 1:a"));
         assert!(s.contains("-af volume=1,apad"));
         assert!(!s.contains("filter_complex"));
+    }
+
+    /// loop_video = true (single source) → -stream_loop -1 before -i video, no apad
+    #[test]
+    fn test_build_args_loop_video_single_source() {
+        let video = PathBuf::from("v.mp4");
+        let narration = PathBuf::from("n.wav");
+        let out = PathBuf::from("o.mp4");
+        let args = build_ffmpeg_args(&AssembleInputs {
+            video: &video,
+            narration: Some(&narration),
+            music: None,
+            music_volume: 0.3,
+            keep_video_audio: false,
+            loop_video: true,
+            output: &out,
+        });
+        let s = args_str(&args);
+        assert!(s.contains("-stream_loop -1 -i v.mp4"));
+        assert!(!s.contains("apad"), "looping video does not pad audio");
+        assert!(!s.contains("-af"));
+        assert!(s.contains("-shortest"));
+    }
+
+    /// loop_video = true (narration + music) → amix without apad
+    #[test]
+    fn test_build_args_loop_video_multiple_sources() {
+        let video = PathBuf::from("v.mp4");
+        let narration = PathBuf::from("n.wav");
+        let music = PathBuf::from("m.mp3");
+        let out = PathBuf::from("o.mp4");
+        let args = build_ffmpeg_args(&AssembleInputs {
+            video: &video,
+            narration: Some(&narration),
+            music: Some(&music),
+            music_volume: 0.2,
+            keep_video_audio: false,
+            loop_video: true,
+            output: &out,
+        });
+        let s = args_str(&args);
+        assert!(s.contains("-stream_loop -1 -i v.mp4"));
+        let fc = args
+            .iter()
+            .position(|a| a == "-filter_complex")
+            .map(|i| args[i + 1].clone())
+            .expect("filter_complex exists");
+        assert!(fc.contains("duration=longest[a]"), "no apad in amix: {fc}");
+        assert!(!fc.contains("apad"));
+        assert!(s.contains("-shortest"));
     }
 
     /// mp3 conversion args use libmp3lame
@@ -569,6 +636,7 @@ mod tests {
             music: Some(&music),
             music_volume: 0.3,
             keep_video_audio: true,
+            loop_video: false,
             output: &out,
         });
         run_ffmpeg(&args, short, || false)

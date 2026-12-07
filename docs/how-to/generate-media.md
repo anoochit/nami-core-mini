@@ -89,8 +89,9 @@ Renders take minutes. The tool reports progress and honours cancellation; the de
 | `music` | no | Background track (output of `generate_music`). |
 | `music_volume` | no | `0.0`–`1.0`; defaults to `0.3` when mixed, `1.0` for music only. |
 | `keep_video_audio` | no | Default `false`; keeps the source video's own audio track. |
+| `loop_video` | no | Default `false` (alias `loop`). When `true`, loops the video track indefinitely until audio ends, preventing narration from being cut short. |
 
-At least one of `audio`, `music`, or `keep_video_audio: true` is required. When multiple videos are provided, ffmpeg concatenates them in order without re-encoding (`-c copy`). The combined video length is the master: audio is padded or trimmed to match. Outputs are saved as artifacts and automatically exported to `./media/` for instant viewing.
+At least one of `audio`, `music`, or `keep_video_audio: true` is required. When multiple videos are provided, ffmpeg concatenates them in order without re-encoding (`-c copy`). By default, the combined video length is the master: audio is padded or trimmed to match. When `loop_video: true` is specified, the video loops repeatedly via `-stream_loop -1` until the audio track finishes. Outputs are saved as artifacts and automatically exported to `./media/` for instant viewing.
 
 ## Reading the results
 

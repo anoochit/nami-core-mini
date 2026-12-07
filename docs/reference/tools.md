@@ -151,7 +151,7 @@ Available only to sub-agents that list `"media"` **and** only when `media.enable
 | `generate_tts` | `text`, `voice_id`, `emotion`, `output_format` (`wav`/`mp3`) |
 | `generate_music` | `prompt`, `style` |
 | `generate_video` | `prompt`, `duration_seconds` (4/6/8), `aspect_ratio` (`16:9`/`9:16`), `reference_image` |
-| `assemble_audio_video` | `video`, `audio`, `music`, `music_volume`, `keep_video_audio` |
+| `assemble_audio_video` | `video`, `audio`, `music`, `music_volume`, `keep_video_audio`, `loop_video` |
 
 Full parameter tables live in [generate-media.md](../how-to/generate-media.md); design rationale in
 [media-pipeline.md](../explanation/media-pipeline.md).
