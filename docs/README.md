@@ -10,6 +10,21 @@ trying to do right now.
 | Accomplish one specific task | [How-to guides](#how-to-guides) | **How-to** |
 | Look up a fact: a flag, a key, an endpoint | [Reference](#reference) | **Reference** |
 | Understand why the system is built this way | [Explanation](#explanation) | **Explanation** |
+| Explore real-world workflows & applications | [Use cases](use-cases/README.md) | **Use cases** |
+
+---
+
+## Use cases
+
+Real-world applications and multi-step workflows.
+
+- [Use cases overview](use-cases/README.md) — index of architectural scenarios, selection decision tree, and quick reference.
+- [Autonomous software engineering](use-cases/autonomous-software-engineering.md) — TDD loops (`/goal`), peer review swarms (`/swarm`), and automated skill synthesis.
+- [Multimodal content production](use-cases/multimodal-content-production.md) — parallel image, narration, music, and video generation with FFmpeg assembly.
+- [Institutional knowledge curation](use-cases/institutional-knowledge-curation.md) — SQLite Markdown wiki, ADR interviews (`/grill`), and procedural skill capture.
+- [Deep technical research](use-cases/deep-research-and-artifacts.md) — multi-source web and codebase investigation with artifact-first context isolation.
+- [Collaborative book publishing](use-cases/multi-agent-publishing.md) — 8-specialist manuscript authoring pipeline, runnable code verification, Pandoc, and QA.
+- [Background automation & MCP](use-cases/background-automation-and-mcp.md) — headless Axum daemon, scheduled cron jobs, and Model Context Protocol integrations.
 
 ---
 
