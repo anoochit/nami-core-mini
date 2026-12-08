@@ -48,6 +48,7 @@ the model through `search_wiki`.
      artifact store and return only a concise plain-text summary plus the artifact path, keeping the
      context window lean.
    - **Automatic skill injection & synthesis (`src/skill_synthesis.rs`):** automatic skill loading from `.skills/`
+     (bundled with 8 specialist skills including `code-reviewer`, `multimodal-pipeline`, `search-blog-post`, and `wiki-curator`)
      plus automated skill synthesis from successful `/goal` runs (`--skill <name>`).
 
 2. **Rich tooling (`src/tools/`)**
@@ -57,7 +58,7 @@ the model through `search_wiki`.
    - **Web & Search:** `google_search` (Serper) and `web_fetch` (HTML → plain text, 15 s timeout, bounded
      output) — both supporting optional `save_as_artifact` to store raw payloads.
    - **Context Window Protection & Auto-Spillover:** Command execution and web fetching automatically
-     spill over large payloads (exceeding 4,000 bytes for `execute_command` and 8,000 bytes for `web_fetch`)
+     spill over large payloads (exceeding 4,000 bytes for `execute_command` and 15,000 bytes for `web_fetch`)
      directly into versioned artifacts to preserve model context.
    - **Artifact Tools:** dedicated `save_artifact` and `load_artifacts` tools for context-lean deliverable workflows.
    - **Local knowledge:** `search_wiki` queries the `wiki/` Markdown knowledge base indexed into
@@ -75,7 +76,7 @@ the model through `search_wiki`.
      (`/api/runs`), cron scheduling (`/api/cron`), and a machine-readable
      `/api/surface/openapi.json`.
    - CLI modes `chat` and `ask` with configurable stream visibility
-     (`show_thinking`, `show_tool_call`, `show_tool_result`, `show_answer`).
+     (`show_thinking`, `show_tool_call`, `show_tool_result`, `show_answer`) and native model reasoning/thinking configuration (Gemini and Anthropic).
 
 4. **Context compaction (`src/compaction.rs`)**
    - Post-run, interval-based history summarisation (default: every 4 invocations, with configurable
@@ -112,6 +113,7 @@ the model through `search_wiki`.
 ├── .agents/                  # Dynamic specialist agents saved via /agent add (<name>.json)
 ├── wiki/                     # Durable Markdown knowledge base indexed into SQLite on boot
 ├── book/                     # 20-chapter conceptual guide and architecture documentation
+├── docs/                     # Diátaxis documentation (tutorials, how-to, use cases, reference, explanation)
 ├── artifacts/                # Transient deliverables (git-ignored)
 ├── media/                    # Generated binary assets (git-ignored)
 ├── adk-rust/                 # Vendored ADK-Rust workspace (git-ignored path dependencies)
@@ -192,7 +194,7 @@ cargo run -- chat --url http://127.0.0.1:8080
 | `/help` | All commands, including custom shortcuts |
 | `exit` / `quit` | Leave the REPL (shuts the background server down) |
 
-Custom shortcuts (e.g. `/review`, `/wiki`, `/check`, `/explain`, `/fix`, `/media`, `/sh`) are declared in `nami.json` under `commands`,
+Custom shortcuts (e.g. `/review`, `/summarize`, `/wiki`, `/check`, `/explain`, `/fix`, `/refactor`, `/doc`, `/media`, `/sh`, `/post`, `/social`) are declared in `nami.json` under `commands`,
 with optional `{args}` substitution or context appending. Ctrl-C cancels the current turn without
 leaving the REPL. Full details: [REPL reference](docs/reference/repl.md).
 
